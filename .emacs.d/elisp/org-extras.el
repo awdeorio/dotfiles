@@ -221,6 +221,23 @@ so org keeps the list's bullets, numbering, and blank lines."
       (org-toggle-checkbox)
     (org-toggle-checkbox '(4))))
 
+(defun org-speed-cut-item ()
+  "Cut the current item and its children, like `org-cut-subtree'.
+Consecutive cuts append to one kill.  Renumber the list and update
+checkbox statistics, then move to the next item's bullet."
+  (interactive)
+  (let* ((beg (line-beginning-position))
+         (end (org-list-get-item-end beg (org-list-struct))))
+    (kill-region beg end)
+    ;; Repair the list at point, else the list that ended just above
+    (save-excursion
+      (when (or (org-at-item-p)
+                (and (> (point) (point-min))
+                     (progn (backward-char) (org-in-item-p))))
+        (org-list-repair)
+        (org-update-checkbox-count-maybe)))
+    (when (org-at-item-p) (back-to-indentation))))
+
 (defvar org-item-speed-commands
   '(("n" . org-speed-next-visible)
     ("p" . org-speed-previous-visible)
@@ -241,6 +258,7 @@ so org keeps the list's bullets, numbering, and blank lines."
     ("P" . org-goto-first-heading)
     ("i" . org-speed-insert-item)
     ("t" . org-speed-toggle-checkbox)
+    ("k" . org-speed-cut-item)
     ("?" . org-item-speed-command-help))
   "Speed commands on plain list items, like `org-speed-commands'.")
 

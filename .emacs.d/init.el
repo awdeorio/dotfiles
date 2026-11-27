@@ -1056,6 +1056,7 @@ Subsequent calls cycle through available completions."
 ;;   c             cycle heading or item visibility
 ;;   i             insert heading or item after current one
 ;;   t             cycle TODO on heading, toggle checkbox on item
+;;   k             cut subtree or item with children
 ;;   ?             list speed keys for this heading or item
 (use-package org
   :bind (("C-c l" . org-store-link)
