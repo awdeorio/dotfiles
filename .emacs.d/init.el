@@ -495,6 +495,7 @@ package NAME/ARGS asks for is already in `package-activated-list'."
 ;;
 ;; Custom keys:
 ;;   C-c w  markdown-copy-region-as-html
+;;   S-TAB  cycle buffer, CONTENTS shows top heading level
 ;;
 ;; Speed keys, at the start of a heading line, skipping code blocks:
 ;;   n / p  next / previous visible heading
@@ -508,6 +509,8 @@ package NAME/ARGS asks for is already in `package-activated-list'."
   :if (version<= "24.4" emacs-version)
   :commands (markdown-mode gfm-mode)
   :bind (:map markdown-mode-map
+         ("<backtab>" . markdown-shifttab-top-level)
+         :map markdown-mode-map
          :filter (and (bolp) (markdown-heading-at-point (point)))
          ("n" . markdown-next-visible-heading)
          ("p" . markdown-previous-visible-heading)
