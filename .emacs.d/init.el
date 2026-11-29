@@ -495,11 +495,27 @@ package NAME/ARGS asks for is already in `package-activated-list'."
 ;;
 ;; Custom keys:
 ;;   C-c w  markdown-copy-region-as-html
+;;
+;; Speed keys, at the start of a heading line, skipping code blocks:
+;;   n / p  next / previous visible heading
+;;   f / b  next / previous sibling heading
+;;   u      parent heading
+;;   d      first child heading
+;;   c      cycle heading visibility
 ;; Requires:
 ;;   $ brew install pandoc
 (use-package markdown-mode
   :if (version<= "24.4" emacs-version)
   :commands (markdown-mode gfm-mode)
+  :bind (:map markdown-mode-map
+         :filter (and (bolp) (markdown-heading-at-point (point)))
+         ("n" . markdown-next-visible-heading)
+         ("p" . markdown-previous-visible-heading)
+         ("f" . markdown-forward-same-level)
+         ("b" . markdown-backward-same-level)
+         ("u" . markdown-up-heading)
+         ("d" . markdown-speed-down)
+         ("c" . markdown-cycle))
   :mode (("\\.md\\'" . gfm-mode)
          ("\\.markdown\\'" . markdown-mode))
   :init
@@ -519,6 +535,9 @@ package NAME/ARGS asks for is already in `package-activated-list'."
                          (and (eq (cdr entry) 'markdown-mode)
                               (not (equal (car entry) "\\.markdown\\'"))))
                        auto-mode-alist))
+
+  ;; Helper commands live in elisp/markdown-extras.el
+  (require 'markdown-extras)
 
   ;; Copy region as rich text for pasting into Gmail and Google Docs.  C-c w
   (require 'rich-text)
@@ -913,7 +932,7 @@ Subsequent calls cycle through available completions."
               ("C-c f a" . hs-toggle-all)
               ("C-c f f" . hs-toggle-hiding)))
 
-;; Outline - folding and heading navigation (markdown, latex)
+;; Outline - folding and heading navigation (latex)
 ;; https://www.gnu.org/software/emacs/manual/html_node/emacs/Outline-Mode.html
 ;;
 ;; Custom keys:
@@ -927,8 +946,7 @@ Subsequent calls cycle through available completions."
 ;;   d      outline-down-heading (at start of a heading only)
 ;;   c      outline-cycle (at start of a heading only)
 (use-package outline
-  :hook ((markdown-mode . outline-minor-mode)
-         (latex-mode . outline-minor-mode)
+  :hook ((latex-mode . outline-minor-mode)
          (LaTeX-mode . outline-minor-mode))
 
   :custom
