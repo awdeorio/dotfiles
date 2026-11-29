@@ -269,11 +269,10 @@ fi
 
 # Ruby
 RUBY_HOME=${HOMEBREW_PREFIX}/opt/ruby
-# RUBY_HOME=/opt/homebrew/opt/ruby@3.1
 if [ -d ${RUBY_HOME} ]; then
   path-prepend ${RUBY_HOME}/bin
-  GEM_HOME=$(${RUBY_HOME}/bin/gem env home)
-  path-append ${GEM_HOME}/bin
+  RUBY_GEM_HOME=$(${RUBY_HOME}/bin/gem env home)
+  path-prepend ${RUBY_GEM_HOME}/bin
 fi
 
 # Java
