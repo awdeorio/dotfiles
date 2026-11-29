@@ -503,6 +503,14 @@ package NAME/ARGS asks for is already in `package-activated-list'."
 ;;   u      parent heading
 ;;   d      first child heading
 ;;   c      cycle heading visibility
+;;   N / P  last / first heading in buffer
+;;   U / D  move subtree up / down (ATX only)
+;;   Z / A  move subtree to bottom / top of parent (ATX only)
+;;   r / l  demote / promote heading
+;;   R / L  demote / promote subtree (ATX only)
+;;   i      insert heading after subtree
+;;   k      cut subtree
+;;   ?      list speed keys
 ;; Requires:
 ;;   $ brew install pandoc
 (use-package markdown-mode
@@ -511,14 +519,27 @@ package NAME/ARGS asks for is already in `package-activated-list'."
   :bind (:map markdown-mode-map
          ("<backtab>" . markdown-shifttab-top-level)
          :map markdown-mode-map
-         :filter (and (bolp) (markdown-heading-at-point (point)))
+         :filter (markdown-speed-position-p)
          ("n" . markdown-next-visible-heading)
          ("p" . markdown-previous-visible-heading)
          ("f" . markdown-forward-same-level)
          ("b" . markdown-backward-same-level)
          ("u" . markdown-up-heading)
          ("d" . markdown-speed-down)
-         ("c" . markdown-cycle))
+         ("c" . markdown-cycle)
+         ("N" . markdown-speed-last-heading)
+         ("P" . markdown-speed-first-heading)
+         ("U" . markdown-speed-move-subtree-up)
+         ("D" . markdown-speed-move-subtree-down)
+         ("Z" . markdown-speed-move-subtree-to-bottom)
+         ("A" . markdown-speed-move-subtree-to-top)
+         ("r" . markdown-speed-demote-heading)
+         ("l" . markdown-speed-promote-heading)
+         ("R" . markdown-speed-demote-subtree)
+         ("L" . markdown-speed-promote-subtree)
+         ("i" . markdown-speed-insert-heading)
+         ("k" . markdown-speed-cut-subtree)
+         ("?" . markdown-speed-help))
   :mode (("\\.md\\'" . gfm-mode)
          ("\\.markdown\\'" . markdown-mode))
   :init
