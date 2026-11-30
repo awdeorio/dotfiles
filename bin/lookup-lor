@@ -13,16 +13,16 @@ UNIQNAME=$1
 UNIQNAME="${UNIQNAME%@*}"
 
 # Sanity check
-CSVFILES=$(grep -il $UNIQNAME ${HOME}/Documents/Work/Teaching/*/*.csv)
+# Match whole CSV fields only, so "anushk" doesn't match "Anushka"
+CSVFILES=$(grep -ilE "(^|[,\"])${UNIQNAME}([,\"[:space:]]|\$)" ${HOME}/Documents/Work/Teaching/*/*.csv)
 
 # Search each CSV file
 IFS=$'\n'  # Internal Field Separator set to newline
 for CSVFILE in $CSVFILES; do
-  echo "$CSVFILE"
-
   # Error if grade roster doesn't contain a Rank column, which happens in some
   # older rosters.
   if ! grep -qi rank "$CSVFILE"; then
+    echo "$CSVFILE"
     echo "Error: no rank column"
     continue
   fi
@@ -42,11 +42,18 @@ for CSVFILE in $CSVFILES; do
     | csvgrep \
       --skip-lines $SKIP_LINES \
       -c Uniqname \
-      -m $UNIQNAME \
+      -r "(?i)^${UNIQNAME}$" \
     | csvcut \
       -c Uniqname,Name,Grade,Rank \
     | csvlook
   )
+
+  # Skip files where the match was in some other column, e.g., Name.  csvlook
+  # prints a header and separator line even with no data rows.
+  if [ "$(echo "$ROW" | wc -l)" -le 2 ]; then
+    continue
+  fi
+  echo "$CSVFILE"
   echo "$ROW"
 
   # Rank
