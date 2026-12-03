@@ -297,6 +297,7 @@ rg                                      # ripgrep (replaces ag)
 rg PATTERN                              # Recursively search for PATTERN (respects .gitignore)
 rg -i                                   # Case insensitive
 rg -S                                   # Smart case sensitivity
+rg -g '*.py'                            # Glob include filenames
 rg PATTERN --color=always | less -r     # ^^^ w/ color and pager
 rg -l PATTERN                           # Filenames only
 rg --glob '!*test*'                     # Ignore files/directories with "test"
