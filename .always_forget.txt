@@ -3103,7 +3103,7 @@ fortune | cowsay                       # ascii art + random adage
 sl                                     # steam locomotive
 gti                                    # GTI, passes subcommand to git
 asciiquarium                           # ascii art animated aquarium
-telnet towel.blinkenlights.nl          # ascii animated Start Wars C-] to quit
+telnet towel.blinkenlights.nl          # ascii animated Star Wars C-] to quit
 rig                                    # generate random fake identities
 rev <<< "go hang a salami im a lasagna hog" # palindrome
 figlet STRING                          # print ascii bubble text
