@@ -16,9 +16,11 @@
 ;; Helper files, like org-extras.el, go in ~/.emacs.d/elisp.  Each is
 ;; loaded with `require' from its package's use-package :config.
 ;; https://www.emacswiki.org/emacs/LoadPath
-(let ((default-directory  "~/.emacs.d/elisp/"))
-  (normal-top-level-add-to-load-path '("."))
-  (normal-top-level-add-subdirs-to-load-path))
+;; eval-and-compile so use-package finds them when compiling init.el.
+(eval-and-compile
+  (let ((default-directory  "~/.emacs.d/elisp/"))
+    (normal-top-level-add-to-load-path '("."))
+    (normal-top-level-add-subdirs-to-load-path)))
 
 ;; Relocate automatically modified files.  These are lines added to
 ;; the file when you use the customise system. They're generated when
@@ -1072,6 +1074,29 @@ Subsequent calls cycle through available completions."
   :ensure t
   :after org)
 
+;; org-extras - org helper commands, in elisp/org-extras.el
+;;
+;; Autoloads only, so org opens without loading it.  Comes before the
+;; org block so org's :bind finds these autoloads instead of making its
+;; own from "org".  The org block binds the keys and adds the hooks.
+(use-package org-extras
+  :commands (org-add-created-property
+             org-archive-done-tasks-file
+             org-copy-region-as-html
+             org-goto-first-heading
+             org-goto-last-heading
+             org-insert-file-local-mode-variable
+             org-insert-gmail-link
+             org-insert-wait-heading
+             org-item-speed-command-activate
+             org-item-speed-command-help
+             org-move-subtree-to-bottom
+             org-move-subtree-to-top
+             org-set-tags-command-hippie-expand
+             org-speed-down
+             org-speed-next-visible
+             org-speed-previous-visible))
+
 ;; Org - outlines, TODO lists, and agenda
 ;; https://orgmode.org
 ;;
@@ -1125,9 +1150,8 @@ Subsequent calls cycle through available completions."
   (setq org-modules nil)
 
   :config
-  ;; Helper commands live in elisp/org-extras.el
-  (require 'org-extras)
-
+  ;; Helper commands live in elisp/org-extras.el, autoloaded by the
+  ;; org-extras block above
   ;; Speed keys, including customizations to extend to list items
   (add-to-list 'org-speed-commands '("n" . org-speed-next-visible))
   (add-to-list 'org-speed-commands '("p" . org-speed-previous-visible))
@@ -1199,7 +1223,8 @@ Subsequent calls cycle through available completions."
              ((org-ql-block-header "Today Dashboard")))))))
 
   ;; M-/ tag completion in the tag-entry minibuffer (C-c C-c)
-  (add-hook 'minibuffer-setup-hook #'org-tags-minibuffer-hippie-expand-setup))
+  (advice-add 'org-set-tags-command :around
+              #'org-set-tags-command-hippie-expand))
 
 ;; EditorConfig - per-project coding style from .editorconfig files
 ;; https://editorconfig.org

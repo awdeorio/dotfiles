@@ -2,17 +2,18 @@
 
 ;;; Commentary:
 
-;; Commands and helpers for org mode.  Loaded from the org block's
-;; :config in init.el, which binds the keys and adds the hooks.  Loading
-;; this file only defines functions and variables.
+;; Commands and helpers for org mode.  Autoloaded by the org-extras
+;; block in init.el, so it loads on first use, not when org loads.  The
+;; org block binds the keys and adds the hooks.  Loading this file only
+;; defines functions and variables.
 
 ;;; Code:
 
 (require 'org)
 (require 'org-list)
-(require 'rich-text)
 (require 'hippie-exp)
 (declare-function clean-url "init" (url))
+(declare-function copy-html-as-rich-text "rich-text" (html))
 
 ;; Dynamic, so the let in `org-copy-region-as-html' affects the export
 (defvar org-html-htmlize-output-type)
@@ -298,6 +299,7 @@ See `copy-html-as-rich-text'."
   (interactive "r")
   (unless (use-region-p) (user-error "No active region"))
   (require 'ox-html)
+  (require 'rich-text)
   ;; Plain code blocks; fontifying needs htmlize and doesn't paste anyway.
   ;; Drop the outline <div>s around sections, which make Google Docs
   ;; paste everything bold.
@@ -437,6 +439,14 @@ by `org-set-tags-command'."
   (when (eq minibuffer-history-variable 'org-tags-history)
     (setq-local hippie-expand-try-functions-list
                 '(try-expand-org-tags try-expand-org-buffer-words))))
+
+;; Around advice on `org-set-tags-command', so the setup hook is added
+;; only while setting tags and this file isn't loaded by other
+;; minibuffers.
+(defun org-set-tags-command-hippie-expand (orig &rest args)
+  "Call ORIG with ARGS, with M-/ tag completion in its minibuffer."
+  (minibuffer-with-setup-hook #'org-tags-minibuffer-hippie-expand-setup
+    (apply orig args)))
 
 (provide 'org-extras)
 
