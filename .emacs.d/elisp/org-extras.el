@@ -432,7 +432,9 @@ Tags: minibuffer's origin buffer (see `org-buffer-word-candidates')."
   "Restrict `hippie-expand-try-functions-list' to tags, then
 current-buffer words, while entering tags in the minibuffer opened
 by `org-set-tags-command'."
-  (when (string-prefix-p "Tags: " (or (minibuffer-prompt) ""))
+  ;; Match on the history variable, not the prompt: Emacs 31's
+  ;; `crm-prompt' decorates the "Tags: " prompt, e.g. "[:] Tags: ".
+  (when (eq minibuffer-history-variable 'org-tags-history)
     (setq-local hippie-expand-try-functions-list
                 '(try-expand-org-tags try-expand-org-buffer-words))))
 
