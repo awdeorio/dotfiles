@@ -430,14 +430,21 @@ package NAME/ARGS asks for is already in `package-activated-list'."
 
 ;; Flyspell: "red squiggles" spell checking
 ;;
-;; flyspell-prog-mode checks strings and comments only (skips identifiers).  It
-;; checks words as you type or move past them.
-;;
-;; M-x flyspell-buffer  ; check whole buffer
+;; Starts when Emacs is idle, so opening a file doesn't wait for it.
 (use-package flyspell
-  :hook ((text-mode . flyspell-mode)
-         (latex-mode . flyspell-mode)
-         (markdown-mode . flyspell-mode)))
+  :preface
+  (defun flyspell-mode-when-idle ()
+    "Turn on `flyspell-mode' in this buffer once Emacs is idle."
+    (let ((buffer (current-buffer)))
+      (run-with-idle-timer
+       0 nil (lambda ()
+               (when (buffer-live-p buffer)
+                 (with-current-buffer buffer (flyspell-mode 1)))))))
+
+  :hook
+  ((text-mode . flyspell-mode-when-idle)
+   (latex-mode . flyspell-mode-when-idle)
+   (markdown-mode . flyspell-mode-when-idle)))
 
 ;; Flymake-languagetool: real-time grammar checking via flymake
 ;; https://github.com/emacs-languagetool/flymake-languagetool
