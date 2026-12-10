@@ -7,6 +7,7 @@ Guidance for coding agents working in `~/.emacs.d`.
 - `early-init.el`: pre-GUI startup tweaks; enables `package-quickstart`.
 - `init.el`: the whole config, mostly deferred `use-package` blocks.
 - `elisp/`: vendored packages.
+- `test/`: ERT tests for `elisp/` helpers, one `<name>-test.el` per file.
 - `init.elc`: compiled `init.el`, rebuilt on save in Emacs, ignored when older than `init.el`.
 - Everything else (`custom.el`, `calc.el`, `elpa/`, caches) is written by Emacs.
 
@@ -72,6 +73,13 @@ Load check.  Must load with no errors.  `--batch` skips `early-init.el`, hence `
 
 ```console
 $ emacs --batch --eval '(package-initialize)' --load ~/.emacs.d/init.el
+```
+
+Unit tests.  Must pass.  Runs every file in `test/`:
+
+```console
+$ for f in ~/.emacs.d/test/*-test.el; do emacs --batch -L ~/.emacs.d/elisp -l "$f" -f ert-run-tests-batch-and-exit || break; done
+Ran N tests, N results as expected, 0 unexpected
 ```
 
 Startup performance check.  Compiles `init.el`, printing any warnings, then measures init time and whether `package.el` loaded.  Briefly opens an Emacs window.  Run it three times and report the best:

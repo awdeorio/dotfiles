@@ -504,6 +504,7 @@ package NAME/ARGS asks for is already in `package-activated-list'."
 ;;
 ;; Custom keys:
 ;;   C-c w  markdown-copy-region-as-html
+;;   C-c y  markdown-paste-rich-text
 ;;   S-TAB  cycle buffer, CONTENTS shows top heading level
 ;;
 ;; Speed keys, at the start of a heading line, skipping code blocks:
@@ -527,6 +528,7 @@ package NAME/ARGS asks for is already in `package-activated-list'."
   :commands (markdown-mode gfm-mode)
   :bind (:map markdown-mode-map
          ("<backtab>" . markdown-shifttab-top-level)
+         ("C-c y"     . markdown-paste-rich-text)
          :map markdown-mode-map
          :filter (markdown-speed-position-p)
          ("n" . markdown-next-visible-heading)
@@ -1099,6 +1101,7 @@ Subsequent calls cycle through available completions."
              org-item-speed-command-help
              org-move-subtree-to-bottom
              org-move-subtree-to-top
+             org-paste-rich-text
              org-set-tags-command-hippie-expand
              org-speed-down
              org-speed-next-visible
@@ -1113,6 +1116,7 @@ Subsequent calls cycle through available completions."
 ;;   C-c c         capture
 ;;   C-c w         copy region as HTML rich text (org-mode-map)
 ;;   C-c e         paste Gmail URL as org link (org-mode-map)
+;;   C-c y         paste rich text (HTML) as org (org-mode-map)
 ;;   C-M-S-<down>  move subtree to bottom of parent
 ;;   C-M-S-<up>    move subtree to top of parent
 ;;
@@ -1139,6 +1143,7 @@ Subsequent calls cycle through available completions."
          :map org-mode-map
          ("C-c e"        . org-insert-gmail-link)
          ("C-c w"        . org-copy-region-as-html)
+         ("C-c y"        . org-paste-rich-text)
          ("C-M-S-<down>" . org-move-subtree-to-bottom)
          ("C-M-S-<up>"   . org-move-subtree-to-top))
 

@@ -14,6 +14,7 @@
 (require 'hippie-exp)
 (declare-function clean-url "init" (url))
 (declare-function copy-html-as-rich-text "rich-text" (html))
+(declare-function rich-text-clipboard-convert "rich-text" (to))
 
 ;; Dynamic, so the let in `org-copy-region-as-html' affects the export
 (defvar org-html-htmlize-output-type)
@@ -310,6 +311,43 @@ See `copy-html-as-rich-text'."
      (org-export-string-as (buffer-substring-no-properties beg end)
                            'html t '(:with-toc nil :section-numbers nil))))
   (deactivate-mark))
+
+(defun org-paste--demote-headings (org level)
+  "Return ORG with headings shifted so the shallowest is LEVEL + 1.
+Pasted headings then nest under the heading at point.
+  * A\n** B, level 2  =>  *** A\n**** B"
+  (let ((min nil))
+    (with-temp-buffer
+      (insert org)
+      (goto-char (point-min))
+      (while (re-search-forward "^\\(\\*+\\) " nil t)
+        (setq min (min (or min most-positive-fixnum)
+                       (length (match-string 1)))))
+      (when min
+        (let ((shift (- (1+ level) min)))
+          (goto-char (point-min))
+          (while (re-search-forward "^\\(\\*+\\) " nil t)
+            (replace-match
+             (make-string (+ shift (length (match-string 1))) ?*)
+             t t nil 1))))
+      (buffer-string))))
+
+;; Paste rich text from the clipboard as Org, e.g., from Google Docs.  C-c y
+(defun org-paste-rich-text ()
+  "Paste the clipboard's rich text (HTML) as Org markup.
+Converts with pandoc; see `rich-text-clipboard-convert'.  Falls back to
+`yank' when the clipboard holds no HTML."
+  (interactive)
+  (require 'rich-text)
+  (let ((org (rich-text-clipboard-convert "org")))
+    (if (not org)
+        (progn (message "No rich text on clipboard; plain yank") (yank))
+      (setq org (org-paste--demote-headings org (or (org-current-level) 0)))
+      (push-mark)
+      ;; A heading must start a line
+      (when (and (not (bolp)) (string-match-p "^\\*+ " org))
+        (insert "\n"))
+      (insert org "\n"))))
 
 ;; Paste a Gmail URL from the clipboard as an Org link.
 ;; Silence byte-compile warning; ol is loaded by org at runtime

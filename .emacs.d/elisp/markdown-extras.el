@@ -9,6 +9,10 @@
 ;;; Code:
 
 (require 'markdown-mode)
+(require 'cl-lib)
+
+;; Silence byte-compile warning; rich-text is required at runtime
+(declare-function rich-text-clipboard-convert "rich-text" (to))
 
 ;; Speed keys on headings, bound in init.el.  Active at column 0 of a
 ;; heading's first line, skipping code blocks and setext underlines.
@@ -236,6 +240,63 @@ CONTENTS, SHOW ALL on consecutive presses, sharing state with
     (message "OVERVIEW")
     (setq markdown-cycle-global-status 2)
     (markdown-outline-fix-visibility))))
+
+(defun markdown-level-at-point ()
+  "Return the level of the heading point is under, or 0 if none.
+Skips lines in code blocks that look like headings."
+  ;; Code blocks are found by syntax properties, which may not be set yet
+  (syntax-propertize (point))
+  (save-excursion
+    (if (markdown-back-to-heading-over-code-block t t)
+        (markdown-speed--level)
+      0)))
+
+(defun markdown-paste--demote-headings (md level)
+  "Return MD with ATX headings shifted so the shallowest is LEVEL + 1.
+Pasted headings then nest under the heading at point.  Levels stop at
+6, the deepest markdown has.  Lines in fenced code blocks are skipped.
+  # A\n## B, level 2  =>  ### A\n#### B"
+  (let ((heading "^\\(#\\{1,6\\}\\)\\(?: \\|$\\)")
+        (fence "^\\(?:```\\|~~~\\)")
+        (min nil))
+    (with-temp-buffer
+      (insert md)
+      ;; Each pass visits heading lines outside fences, calling FN with
+      ;; the heading's level and match data set on its #s
+      (cl-flet ((each-heading (fn)
+                  (goto-char (point-min))
+                  (let ((in-fence nil))
+                    (while (not (eobp))
+                      (cond ((looking-at-p fence) (setq in-fence (not in-fence)))
+                            ((and (not in-fence) (looking-at heading))
+                             (funcall fn (length (match-string 1)))))
+                      (forward-line 1)))))
+        (each-heading (lambda (n) (setq min (min n (or min n)))))
+        (when min
+          (let ((shift (- (1+ level) min)))
+            (each-heading
+             (lambda (n)
+               (replace-match (make-string (min 6 (+ n shift)) ?#)
+                              t t nil 1))))))
+      (buffer-string))))
+
+;; Paste rich text from the clipboard as markdown, e.g., from Google
+;; Docs.  C-c y
+(defun markdown-paste-rich-text ()
+  "Paste the clipboard's rich text (HTML) as GitHub Flavored Markdown.
+Converts with pandoc; see `rich-text-clipboard-convert'.  Falls back to
+`yank' when the clipboard holds no HTML."
+  (interactive)
+  (require 'rich-text)
+  (let ((md (rich-text-clipboard-convert "gfm-raw_html")))
+    (if (not md)
+        (progn (message "No rich text on clipboard; plain yank") (yank))
+      (setq md (markdown-paste--demote-headings md (markdown-level-at-point)))
+      (push-mark)
+      ;; A heading must start a line
+      (when (and (not (bolp)) (string-match-p "^#+ " md))
+        (insert "\n"))
+      (insert md "\n"))))
 
 (provide 'markdown-extras)
 ;;; markdown-extras.el ends here
