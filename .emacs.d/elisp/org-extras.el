@@ -14,7 +14,7 @@
 (require 'hippie-exp)
 (declare-function clean-url "init" (url))
 (declare-function rich-text-copy-html "rich-text" (html))
-(declare-function rich-text-paste-convert "rich-text" (to))
+(declare-function rich-text-yank-convert "rich-text" (to))
 
 ;; Dynamic, so the let in `org-copy-rich-text' affects the export
 (defvar org-html-htmlize-output-type)
@@ -312,9 +312,9 @@ See `rich-text-copy-html'."
                            'html t '(:with-toc nil :section-numbers nil))))
   (deactivate-mark))
 
-(defun org-paste--demote-headings (org level)
+(defun org-yank--demote-headings (org level)
   "Return ORG with headings shifted so the shallowest is LEVEL + 1.
-Pasted headings then nest under the heading at point.
+Yanked headings then nest under the heading at point.
   * A\n** B, level 2  =>  *** A\n**** B"
   (let ((min nil))
     (with-temp-buffer
@@ -332,17 +332,17 @@ Pasted headings then nest under the heading at point.
              t t nil 1))))
       (buffer-string))))
 
-;; Paste rich text from the clipboard as Org, e.g., from Google Docs.  C-c y
-(defun org-paste-rich-text ()
-  "Paste the clipboard's rich text (HTML) as Org markup.
-Converts with pandoc; see `rich-text-paste-convert'.  Falls back to
+;; Yank rich text from the clipboard as Org, e.g., from Google Docs.  C-c y
+(defun org-yank-rich-text ()
+  "Yank the clipboard's rich text (HTML) as Org markup.
+Converts with pandoc; see `rich-text-yank-convert'.  Falls back to
 `yank' when the clipboard holds no HTML."
   (interactive)
   (require 'rich-text)
-  (let ((org (rich-text-paste-convert "org")))
+  (let ((org (rich-text-yank-convert "org")))
     (if (not org)
         (progn (message "No rich text on clipboard; plain yank") (yank))
-      (setq org (org-paste--demote-headings org (or (org-current-level) 0)))
+      (setq org (org-yank--demote-headings org (or (org-current-level) 0)))
       (push-mark)
       ;; A heading must start a line
       (when (and (not (bolp)) (string-match-p "^\\*+ " org))

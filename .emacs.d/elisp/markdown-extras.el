@@ -12,7 +12,7 @@
 (require 'cl-lib)
 
 ;; Silence byte-compile warning; rich-text is required at runtime
-(declare-function rich-text-paste-convert "rich-text" (to))
+(declare-function rich-text-yank-convert "rich-text" (to))
 (declare-function rich-text-copy-html "rich-text" (html))
 
 ;; Speed keys on headings, bound in init.el.  Active at column 0 of a
@@ -252,9 +252,9 @@ Skips lines in code blocks that look like headings."
         (markdown-speed--level)
       0)))
 
-(defun markdown-paste--demote-headings (md level)
+(defun markdown-yank--demote-headings (md level)
   "Return MD with ATX headings shifted so the shallowest is LEVEL + 1.
-Pasted headings then nest under the heading at point.  Levels stop at
+Yanked headings then nest under the heading at point.  Levels stop at
 6, the deepest markdown has.  Lines in fenced code blocks are skipped.
   # A\n## B, level 2  =>  ### A\n#### B"
   (let ((heading "^\\(#\\{1,6\\}\\)\\(?: \\|$\\)")
@@ -299,18 +299,18 @@ as rich text.  See `rich-text-copy-html'."
        (buffer-string))))
   (deactivate-mark))
 
-;; Paste rich text from the clipboard as markdown, e.g., from Google
+;; Yank rich text from the clipboard as markdown, e.g., from Google
 ;; Docs.  C-c y
-(defun markdown-paste-rich-text ()
-  "Paste the clipboard's rich text (HTML) as GitHub Flavored Markdown.
-Converts with pandoc; see `rich-text-paste-convert'.  Falls back to
+(defun markdown-yank-rich-text ()
+  "Yank the clipboard's rich text (HTML) as GitHub Flavored Markdown.
+Converts with pandoc; see `rich-text-yank-convert'.  Falls back to
 `yank' when the clipboard holds no HTML."
   (interactive)
   (require 'rich-text)
-  (let ((md (rich-text-paste-convert "gfm-raw_html")))
+  (let ((md (rich-text-yank-convert "gfm-raw_html")))
     (if (not md)
         (progn (message "No rich text on clipboard; plain yank") (yank))
-      (setq md (markdown-paste--demote-headings md (markdown-level-at-point)))
+      (setq md (markdown-yank--demote-headings md (markdown-level-at-point)))
       (push-mark)
       ;; A heading must start a line
       (when (and (not (bolp)) (string-match-p "^#+ " md))

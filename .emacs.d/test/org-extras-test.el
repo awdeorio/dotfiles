@@ -13,27 +13,27 @@
 (require 'org-extras)
 (require 'rich-text)
 
-;;; org-paste--demote-headings
+;;; org-yank--demote-headings
 
 (ert-deftest org-extras-test-demote-top-level ()
-  (should (equal (org-paste--demote-headings "** A\nx\n*** B" 0)
+  (should (equal (org-yank--demote-headings "** A\nx\n*** B" 0)
                  "* A\nx\n** B")))
 
 (ert-deftest org-extras-test-demote-under-heading ()
-  (should (equal (org-paste--demote-headings "** A\n*** B\n** C" 2)
+  (should (equal (org-yank--demote-headings "** A\n*** B\n** C" 2)
                  "*** A\n**** B\n*** C")))
 
 (ert-deftest org-extras-test-demote-deep-source ()
-  (should (equal (org-paste--demote-headings "**** A" 1) "** A")))
+  (should (equal (org-yank--demote-headings "**** A" 1) "** A")))
 
 (ert-deftest org-extras-test-demote-no-headings ()
   (let ((org "1. *Bold* item\n- *x*"))
-    (should (equal (org-paste--demote-headings org 3) org))))
+    (should (equal (org-yank--demote-headings org 3) org))))
 
-;;; org-paste-rich-text
+;;; org-yank-rich-text
 
-(defmacro org-extras-test-paste (buffer converted &rest body)
-  "Paste CONVERTED into an org buffer holding BUFFER, then run BODY.
+(defmacro org-extras-test-yank (buffer converted &rest body)
+  "Yank CONVERTED into an org buffer holding BUFFER, then run BODY.
 Point starts at the | in BUFFER, which is removed."
   (declare (indent 2))
   `(with-temp-buffer
@@ -42,47 +42,47 @@ Point starts at the | in BUFFER, which is removed."
      (goto-char (point-min))
      (search-forward "|")
      (delete-char -1)
-     (cl-letf (((symbol-function 'rich-text-paste-convert)
+     (cl-letf (((symbol-function 'rich-text-yank-convert)
                 (lambda (_to) ,converted)))
-       (org-paste-rich-text))
+       (org-yank-rich-text))
      ,@body))
 
-(ert-deftest org-extras-test-paste-nests-headings ()
-  (org-extras-test-paste "* Top\n** Sub\n|" "** A\ntext\n*** B"
+(ert-deftest org-extras-test-yank-nests-headings ()
+  (org-extras-test-yank "* Top\n** Sub\n|" "** A\ntext\n*** B"
     (should (equal (buffer-string) "* Top\n** Sub\n*** A\ntext\n**** B\n"))))
 
-(ert-deftest org-extras-test-paste-in-h1-body ()
-  (org-extras-test-paste "* Top\nbody\n|" "*** A\ntext\n\n*** B\n**** C"
+(ert-deftest org-extras-test-yank-in-h1-body ()
+  (org-extras-test-yank "* Top\nbody\n|" "*** A\ntext\n\n*** B\n**** C"
     (should (equal (buffer-string)
                    "* Top\nbody\n** A\ntext\n\n** B\n*** C\n"))))
 
-(ert-deftest org-extras-test-paste-in-h2-body ()
-  (org-extras-test-paste "* Top\n** Sub\nbody\n|"
+(ert-deftest org-extras-test-yank-in-h2-body ()
+  (org-extras-test-yank "* Top\n** Sub\nbody\n|"
       "*** A\ntext\n\n*** B\n**** C"
     (should (equal (buffer-string)
                    "* Top\n** Sub\nbody\n*** A\ntext\n\n*** B\n**** C\n"))))
 
-(ert-deftest org-extras-test-paste-mid-section ()
-  ;; Text after point ends up under the last pasted heading
-  (org-extras-test-paste "* Top\nbody\n|more\n" "*** A\ntext"
+(ert-deftest org-extras-test-yank-mid-section ()
+  ;; Text after point ends up under the last yanked heading
+  (org-extras-test-yank "* Top\nbody\n|more\n" "*** A\ntext"
     (should (equal (buffer-string) "* Top\nbody\n** A\ntext\nmore\n"))))
 
-(ert-deftest org-extras-test-paste-before-first-heading ()
-  (org-extras-test-paste "preamble\n|\n* Later\n" "*** A\n**** B"
+(ert-deftest org-extras-test-yank-before-first-heading ()
+  (org-extras-test-yank "preamble\n|\n* Later\n" "*** A\n**** B"
     (should (equal (buffer-string) "preamble\n* A\n** B\n\n* Later\n"))))
 
-(ert-deftest org-extras-test-paste-heading-mid-line ()
-  (org-extras-test-paste "* Top\nnote|" "* A"
+(ert-deftest org-extras-test-yank-heading-mid-line ()
+  (org-extras-test-yank "* Top\nnote|" "* A"
     (should (equal (buffer-string) "* Top\nnote\n** A\n"))))
 
-(ert-deftest org-extras-test-paste-sets-mark ()
-  (org-extras-test-paste "* Top\n|" "text"
+(ert-deftest org-extras-test-yank-sets-mark ()
+  (org-extras-test-yank "* Top\n|" "text"
     (should (= (mark) 7))
     (should (= (point) (point-max)))))
 
-(ert-deftest org-extras-test-paste-falls-back-to-yank ()
+(ert-deftest org-extras-test-yank-falls-back-to-yank ()
   (let ((kill-ring '("plain")))
-    (org-extras-test-paste "|" nil
+    (org-extras-test-yank "|" nil
       (should (equal (buffer-string) "plain")))))
 
 ;;; org-extras-test.el ends here

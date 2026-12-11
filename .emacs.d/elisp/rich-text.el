@@ -1,4 +1,4 @@
-;;; rich-text.el --- copy and paste rich text via the clipboard -*- lexical-binding: t -*-
+;;; rich-text.el --- copy and yank rich text via the clipboard -*- lexical-binding: t -*-
 
 ;;; Commentary:
 
@@ -9,8 +9,8 @@
 ;; HTML.  `rich-text-copy-html' cleans it up so it pastes into Gmail and
 ;; Google Docs without extra space, then copies it as text/html.
 ;;
-;; Paste: `org-paste-rich-text' and `markdown-paste-rich-text' call
-;; `rich-text-paste-convert', which reads the clipboard's text/html,
+;; Yank: `org-yank-rich-text' and `markdown-yank-rich-text' call
+;; `rich-text-yank-convert', which reads the clipboard's text/html,
 ;; cleans it up, and converts it with pandoc and rich-text.lua.
 
 ;;; Code:
@@ -101,7 +101,7 @@ Uses osascript on macOS, otherwise wl-copy or xclip."
     (unless (eq status 0) (error "Clipboard copy failed: %s" status))
     (message "Copied region as HTML")))
 
-(defun rich-text-paste-html ()
+(defun rich-text-yank-html ()
   "Return the clipboard's text/html contents as a string, or nil.
 Uses osascript on macOS, otherwise wl-paste or xclip."
   (let ((coding-system-for-read 'utf-8))
@@ -127,7 +127,7 @@ Uses osascript on macOS, otherwise wl-paste or xclip."
                                   "-o" "-t" "text/html"))
           (buffer-string)))))))
 
-(defun rich-text-paste-cleanup (html)
+(defun rich-text-yank-cleanup (html)
   "Return clipboard HTML adjusted for a clean pandoc conversion.
 Each step below shows an example input and output."
   (let* (;; Google Docs wraps everything in a non-bold <b>, which pandoc
@@ -168,16 +168,16 @@ Each step below shows an example input and output."
 
 (defconst rich-text-lua-filter
   (expand-file-name "rich-text.lua" (file-name-directory (macroexp-file-name)))
-  "Pandoc filter that drops HTML attributes from pasted rich text.")
+  "Pandoc filter that drops HTML attributes from yanked rich text.")
 
-(defun rich-text-paste-convert (to)
+(defun rich-text-yank-convert (to)
   "Return the clipboard's HTML converted by pandoc to format TO, or nil.
 TO is a pandoc writer, with extensions, like \"org\" or
 \"gfm-raw_html\".  Returns nil when the clipboard holds no HTML."
-  (when-let* ((html (rich-text-paste-html)))
+  (when-let* ((html (rich-text-yank-html)))
     (unless (executable-find "pandoc") (user-error "Need pandoc"))
     (with-temp-buffer
-      (insert (rich-text-paste-cleanup html))
+      (insert (rich-text-yank-cleanup html))
       (let ((coding-system-for-read 'utf-8)
             (coding-system-for-write 'utf-8))
         (unless (eq 0 (call-process-region (point-min) (point-max) "pandoc"

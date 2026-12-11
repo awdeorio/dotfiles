@@ -51,12 +51,12 @@
   "Clipboard HTML shaped like a copy from Gmail.")
 
 (defmacro rich-text-test-with-clipboard (html &rest body)
-  "Run BODY with `rich-text-paste-html' returning HTML."
+  "Run BODY with `rich-text-yank-html' returning HTML."
   (declare (indent 1))
-  `(cl-letf (((symbol-function 'rich-text-paste-html) (lambda () ,html)))
+  `(cl-letf (((symbol-function 'rich-text-yank-html) (lambda () ,html)))
      ,@body))
 
-;;; rich-text-paste-cleanup
+;;; rich-text-yank-cleanup
 
 (defconst rich-text-test-claude-html
   (concat
@@ -81,59 +81,59 @@
   "Return the number of times NEEDLE occurs in HAYSTACK."
   (1- (length (split-string haystack (regexp-quote needle)))))
 
-(ert-deftest rich-text-test-paste-cleanup-drops-gdocs-wrapper ()
-  (let ((html (rich-text-paste-cleanup rich-text-test-gdocs-html)))
+(ert-deftest rich-text-test-yank-cleanup-drops-gdocs-wrapper ()
+  (let ((html (rich-text-yank-cleanup rich-text-test-gdocs-html)))
     (should-not (string-match-p "docs-internal-guid" html))
     ;; Only the <b> added for the bold span remains, opening and closing
     (should (= 1 (rich-text-test-count "<b>" html)))
     (should (= 1 (rich-text-test-count "</b>" html)))))
 
-(ert-deftest rich-text-test-paste-cleanup-inline-styles ()
-  (let ((html (rich-text-paste-cleanup rich-text-test-gdocs-html)))
+(ert-deftest rich-text-test-yank-cleanup-inline-styles ()
+  (let ((html (rich-text-yank-cleanup rich-text-test-gdocs-html)))
     (should (string-match-p "<b>Bold</b>" html))
     (should (string-match-p "<i>Title</i>" html))
     (should (string-match-p "<del>struck</del>" html))
     ;; Normal-weight spans are unwrapped, not bolded
     (should (string-match-p "<a href=\"https://example.com/\">link</a>" html))))
 
-(ert-deftest rich-text-test-paste-cleanup-unwraps-list-paragraphs ()
-  (let ((html (rich-text-paste-cleanup rich-text-test-gdocs-html)))
+(ert-deftest rich-text-test-yank-cleanup-unwraps-list-paragraphs ()
+  (let ((html (rich-text-yank-cleanup rich-text-test-gdocs-html)))
     (should-not (string-match-p "<li[^>]*>\\s-*<p" html))
     (should-not (string-match-p "</p>\\s-*</li>" html))))
 
-(ert-deftest rich-text-test-paste-cleanup-nbsp ()
-  (should (equal (rich-text-paste-cleanup "a&nbsp;b c") "a b c")))
+(ert-deftest rich-text-test-yank-cleanup-nbsp ()
+  (should (equal (rich-text-yank-cleanup "a&nbsp;b c") "a b c")))
 
-(ert-deftest rich-text-test-paste-cleanup-plain-html-unchanged ()
+(ert-deftest rich-text-test-yank-cleanup-plain-html-unchanged ()
   (let ((html "<p>A <b>bold</b> <a href=\"x\">link</a></p>"))
-    (should (equal (rich-text-paste-cleanup html) html))))
+    (should (equal (rich-text-yank-cleanup html) html))))
 
-;;; rich-text-paste-convert
+;;; rich-text-yank-convert
 
-(ert-deftest rich-text-test-paste-convert-gdocs-to-org ()
+(ert-deftest rich-text-test-yank-convert-gdocs-to-org ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard rich-text-test-gdocs-html
-    (should (equal (rich-text-paste-convert "org")
+    (should (equal (rich-text-yank-convert "org")
                    (concat "/Title/\n"
                            "\n"
                            "1. *Bold* and [[https://example.com/][link]]\n"
                            "   1. +struck+\n"
                            "2. Two")))))
 
-(ert-deftest rich-text-test-paste-convert-gdocs-to-gfm ()
+(ert-deftest rich-text-test-yank-convert-gdocs-to-gfm ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard rich-text-test-gdocs-html
-    (should (equal (rich-text-paste-convert "gfm-raw_html")
+    (should (equal (rich-text-yank-convert "gfm-raw_html")
                    (concat "*Title*\n"
                            "\n"
                            "1.  **Bold** and [link](https://example.com/)\n"
                            "    1.  ~~struck~~\n"
                            "2.  Two")))))
 
-(ert-deftest rich-text-test-paste-convert-gmail-to-org ()
+(ert-deftest rich-text-test-yank-convert-gmail-to-org ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard rich-text-test-gmail-html
-    (should (equal (rich-text-paste-convert "org")
+    (should (equal (rich-text-yank-convert "org")
                    (concat "** Quick Tip:\n"
                            "To start:\n"
                            "\n"
@@ -144,10 +144,10 @@
                            "Email [[mailto:help@example.com]"
                            "[help@example.com]].")))))
 
-(ert-deftest rich-text-test-paste-convert-gmail-to-gfm ()
+(ert-deftest rich-text-test-yank-convert-gmail-to-gfm ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard rich-text-test-gmail-html
-    (should (equal (rich-text-paste-convert "gfm-raw_html")
+    (should (equal (rich-text-yank-convert "gfm-raw_html")
                    (concat "## Quick Tip:\n"
                            "\n"
                            "To start:\n"
@@ -159,80 +159,80 @@
                            "\n"
                            "Email <help@example.com>.")))))
 
-(ert-deftest rich-text-test-paste-convert-org-straight-quotes ()
+(ert-deftest rich-text-test-yank-convert-org-straight-quotes ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard "<p>‘a’ “b” it’s</p>"
-    (should (equal (rich-text-paste-convert "org") "'a' \"b\" it's"))
+    (should (equal (rich-text-yank-convert "org") "'a' \"b\" it's"))
     ;; Markdown keeps curly quotes
-    (should (equal (rich-text-paste-convert "gfm-raw_html")
+    (should (equal (rich-text-yank-convert "gfm-raw_html")
                    "‘a’ “b” it’s"))))
 
-(ert-deftest rich-text-test-paste-convert-no-html ()
+(ert-deftest rich-text-test-yank-convert-no-html ()
   (rich-text-test-with-clipboard nil
-    (should-not (rich-text-paste-convert "org"))))
+    (should-not (rich-text-yank-convert "org"))))
 
-(ert-deftest rich-text-test-paste-convert-drops-line-breaks ()
+(ert-deftest rich-text-test-yank-convert-drops-line-breaks ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard "<p>A</p><br><br><br><p>B</p>"
-    (should (equal (rich-text-paste-convert "org") "A\n\nB"))
-    (should (equal (rich-text-paste-convert "gfm-raw_html") "A\n\nB"))))
+    (should (equal (rich-text-yank-convert "org") "A\n\nB"))
+    (should (equal (rich-text-yank-convert "gfm-raw_html") "A\n\nB"))))
 
-(ert-deftest rich-text-test-paste-convert-drops-heading-attributes ()
+(ert-deftest rich-text-test-yank-convert-drops-heading-attributes ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard
       (concat "<h3 id=\"a\" class='c' style=\"a: b;\" lang=\"en\""
               " data-x=\"1\">A</h3><p>b</p>")
-    (should (equal (rich-text-paste-convert "org") "*** A\nb"))
-    (should (equal (rich-text-paste-convert "gfm-raw_html")
+    (should (equal (rich-text-yank-convert "org") "*** A\nb"))
+    (should (equal (rich-text-yank-convert "gfm-raw_html")
                    "### A\n\nb"))))
 
-(ert-deftest rich-text-test-paste-convert-no-auto-identifiers ()
+(ert-deftest rich-text-test-yank-convert-no-auto-identifiers ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard "<h3>Amy J. Ko</h3><p>b</p>"
-    (should (equal (rich-text-paste-convert "org") "*** Amy J. Ko\nb"))))
+    (should (equal (rich-text-yank-convert "org") "*** Amy J. Ko\nb"))))
 
-(ert-deftest rich-text-test-paste-convert-unwraps-divs-and-spans ()
+(ert-deftest rich-text-test-yank-convert-unwraps-divs-and-spans ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard
       (concat "<div class=\"note\" lang=\"en\"><p>a"
               " <span lang=\"fr\" data-x=\"1\">b</span></p></div>")
-    (should (equal (rich-text-paste-convert "org") "a b"))
-    (should (equal (rich-text-paste-convert "gfm-raw_html") "a b"))))
+    (should (equal (rich-text-yank-convert "org") "a b"))
+    (should (equal (rich-text-yank-convert "gfm-raw_html") "a b"))))
 
-(ert-deftest rich-text-test-paste-convert-drops-link-attributes ()
+(ert-deftest rich-text-test-yank-convert-drops-link-attributes ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard
       "<p><a href=\"https://x.org/\" target=_blank class=\"c\">L</a></p>"
-    (should (equal (rich-text-paste-convert "org") "[[https://x.org/][L]]"))
-    (should (equal (rich-text-paste-convert "gfm-raw_html")
+    (should (equal (rich-text-yank-convert "org") "[[https://x.org/][L]]"))
+    (should (equal (rich-text-yank-convert "gfm-raw_html")
                    "[L](https://x.org/)"))))
 
-(ert-deftest rich-text-test-paste-convert-keeps-code-language ()
+(ert-deftest rich-text-test-yank-convert-keeps-code-language ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard
       "<pre class=\"python\" id=\"x\"><code>x = 1</code></pre>"
-    (should (equal (rich-text-paste-convert "org")
+    (should (equal (rich-text-yank-convert "org")
                    "#+begin_src python\nx = 1\n#+end_src"))
-    (should (equal (rich-text-paste-convert "gfm-raw_html")
+    (should (equal (rich-text-yank-convert "gfm-raw_html")
                    "``` python\nx = 1\n```"))))
 
-(ert-deftest rich-text-test-paste-convert-attributes-in-text-unchanged ()
+(ert-deftest rich-text-test-yank-convert-attributes-in-text-unchanged ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard "<p>set style=\"x\" here</p>"
-    (should (equal (rich-text-paste-convert "org")
+    (should (equal (rich-text-yank-convert "org")
                    "set style=\"x\" here"))))
 
-(ert-deftest rich-text-test-paste-convert-gdocs-heading ()
+(ert-deftest rich-text-test-yank-convert-gdocs-heading ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard rich-text-test-gdocs-heading-html
-    (should (equal (rich-text-paste-convert "org") "** Title\nbody"))
-    (should (equal (rich-text-paste-convert "gfm-raw_html")
+    (should (equal (rich-text-yank-convert "org") "** Title\nbody"))
+    (should (equal (rich-text-yank-convert "gfm-raw_html")
                    "## Title\n\nbody"))))
 
-(ert-deftest rich-text-test-paste-convert-claude-to-org ()
+(ert-deftest rich-text-test-yank-convert-claude-to-org ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard rich-text-test-claude-html
-    (should (equal (rich-text-paste-convert "org")
+    (should (equal (rich-text-yank-convert "org")
                    (concat "*** Ada Lovelace --- guest\n"
                            "Ada's work spans human--computer interaction,"
                            " including /Notes/. Ask: *\"What's next?\"*"
@@ -240,10 +240,10 @@
                            "\n"
                            "*Theme:* computing---an easy bridge.")))))
 
-(ert-deftest rich-text-test-paste-convert-claude-to-gfm ()
+(ert-deftest rich-text-test-yank-convert-claude-to-gfm ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard rich-text-test-claude-html
-    (should (equal (rich-text-paste-convert "gfm-raw_html")
+    (should (equal (rich-text-yank-convert "gfm-raw_html")
                    (concat "### Ada Lovelace — guest\n"
                            "\n"
                            "Ada’s work spans human–computer interaction,"
@@ -252,32 +252,32 @@
                            "\n"
                            "**Theme:** computing—an easy bridge.")))))
 
-(ert-deftest rich-text-test-paste-convert-drops-image-and-table-attributes ()
+(ert-deftest rich-text-test-yank-convert-drops-image-and-table-attributes ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard
       (concat "<p><img src=\"https://x.org/a.png\" alt=\"A\" width=\"10\""
               " class=\"c\"></p>"
               "<table class=\"t\"><tr><td style=\"s\">a</td><td>b</td></tr>"
               "</table>")
-    (should (equal (rich-text-paste-convert "org")
+    (should (equal (rich-text-yank-convert "org")
                    "[[https://x.org/a.png]]\n\n| a | b |"))
-    (should (equal (rich-text-paste-convert "gfm-raw_html")
+    (should (equal (rich-text-yank-convert "gfm-raw_html")
                    (concat "![A](https://x.org/a.png)\n\n"
                            "|     |     |\n|-----|-----|\n| a   | b   |")))))
 
-(ert-deftest rich-text-test-paste-convert-inline-code ()
+(ert-deftest rich-text-test-yank-convert-inline-code ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard
       "<p>run <code class=\"python\" id=\"y\">x</code></p>"
-    (should (equal (rich-text-paste-convert "org") "run =x="))
-    (should (equal (rich-text-paste-convert "gfm-raw_html") "run `x`"))))
+    (should (equal (rich-text-yank-convert "org") "run =x="))
+    (should (equal (rich-text-yank-convert "gfm-raw_html") "run `x`"))))
 
 (ert-deftest rich-text-test-lua-filter-exists ()
   (should (file-readable-p rich-text-lua-filter)))
 
-(ert-deftest rich-text-test-paste-convert-utf8 ()
+(ert-deftest rich-text-test-yank-convert-utf8 ()
   (skip-unless (executable-find "pandoc"))
   (rich-text-test-with-clipboard "<p>café · naïve</p>"
-    (should (equal (rich-text-paste-convert "org") "café · naïve"))))
+    (should (equal (rich-text-yank-convert "org") "café · naïve"))))
 
 ;;; rich-text-test.el ends here
