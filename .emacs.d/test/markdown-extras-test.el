@@ -84,6 +84,22 @@ Point starts at the | in BUFFER, which is removed."
                    (concat "# Top\n\n## Sub\n\nbody\n\n"
                            "### A\n\ntext\n\n### B\n\n#### C\n")))))
 
+(ert-deftest markdown-extras-test-paste-mid-section ()
+  ;; Text after point ends up under the last pasted heading
+  (markdown-extras-test-paste "# Top\n\nbody\n\n|more\n" "### A\n\ntext"
+    (should (equal (buffer-string)
+                   "# Top\n\nbody\n\n## A\n\ntext\nmore\n"))))
+
+(ert-deftest markdown-extras-test-paste-before-first-heading ()
+  (markdown-extras-test-paste "preamble\n\n|\n# Later\n" "### A\n\n#### B"
+    (should (equal (buffer-string)
+                   "preamble\n\n# A\n\n## B\n\n# Later\n"))))
+
+(ert-deftest markdown-extras-test-paste-sets-mark ()
+  (markdown-extras-test-paste "# Top\n\n|" "text"
+    (should (= (mark) 8))
+    (should (= (point) (point-max)))))
+
 (ert-deftest markdown-extras-test-paste-heading-mid-line ()
   (markdown-extras-test-paste "# Top\nnote|" "# A"
     (should (equal (buffer-string) "# Top\nnote\n## A\n"))))

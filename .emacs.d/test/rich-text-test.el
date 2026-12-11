@@ -58,6 +58,25 @@
 
 ;;; rich-text-html-import-cleanup
 
+(defconst rich-text-test-claude-html
+  (concat
+   "<meta charset='utf-8'><h3>Ada Lovelace — guest</h3>"
+   "<p>Ada’s work spans human–computer interaction, including"
+   " <em>Notes</em>. Ask: <strong>“What’s next?”</strong>"
+   " (<a href=\"https://example.com/ada\" target=\"_blank\""
+   " rel=\"noopener noreferrer\">profile</a>)</p>"
+   "<p><strong>Theme:</strong> computing—an easy bridge.</p>")
+  "Clipboard HTML shaped like a copy from a Claude.ai chat.")
+
+(defconst rich-text-test-gdocs-heading-html
+  (concat
+   "<meta charset='utf-8'>"
+   "<b style=\"font-weight:normal;\" id=\"docs-internal-guid-1234\">"
+   "<h2 dir=\"ltr\" id=\"h.abc123\" style=\"margin-top:18pt;\">"
+   "<span style=\"font-size:16pt;font-weight:700;\">Title</span></h2>"
+   "<p dir=\"ltr\"><span style=\"font-weight:400;\">body</span></p></b>")
+  "Clipboard HTML shaped like a Google Docs heading and paragraph.")
+
 (defun rich-text-test-count (needle haystack)
   "Return the number of times NEEDLE occurs in HAYSTACK."
   (1- (length (split-string haystack (regexp-quote needle)))))
@@ -202,6 +221,59 @@
   (rich-text-test-with-clipboard "<p>set style=\"x\" here</p>"
     (should (equal (rich-text-clipboard-convert "org")
                    "set style=\"x\" here"))))
+
+(ert-deftest rich-text-test-convert-gdocs-heading ()
+  (skip-unless (executable-find "pandoc"))
+  (rich-text-test-with-clipboard rich-text-test-gdocs-heading-html
+    (should (equal (rich-text-clipboard-convert "org") "** Title\nbody"))
+    (should (equal (rich-text-clipboard-convert "gfm-raw_html")
+                   "## Title\n\nbody"))))
+
+(ert-deftest rich-text-test-convert-claude-to-org ()
+  (skip-unless (executable-find "pandoc"))
+  (rich-text-test-with-clipboard rich-text-test-claude-html
+    (should (equal (rich-text-clipboard-convert "org")
+                   (concat "*** Ada Lovelace --- guest\n"
+                           "Ada's work spans human--computer interaction,"
+                           " including /Notes/. Ask: *\"What's next?\"*"
+                           " ([[https://example.com/ada][profile]])\n"
+                           "\n"
+                           "*Theme:* computing---an easy bridge.")))))
+
+(ert-deftest rich-text-test-convert-claude-to-gfm ()
+  (skip-unless (executable-find "pandoc"))
+  (rich-text-test-with-clipboard rich-text-test-claude-html
+    (should (equal (rich-text-clipboard-convert "gfm-raw_html")
+                   (concat "### Ada Lovelace — guest\n"
+                           "\n"
+                           "Ada’s work spans human–computer interaction,"
+                           " including *Notes*. Ask: **“What’s next?”**"
+                           " ([profile](https://example.com/ada))\n"
+                           "\n"
+                           "**Theme:** computing—an easy bridge.")))))
+
+(ert-deftest rich-text-test-convert-drops-image-and-table-attributes ()
+  (skip-unless (executable-find "pandoc"))
+  (rich-text-test-with-clipboard
+      (concat "<p><img src=\"https://x.org/a.png\" alt=\"A\" width=\"10\""
+              " class=\"c\"></p>"
+              "<table class=\"t\"><tr><td style=\"s\">a</td><td>b</td></tr>"
+              "</table>")
+    (should (equal (rich-text-clipboard-convert "org")
+                   "[[https://x.org/a.png]]\n\n| a | b |"))
+    (should (equal (rich-text-clipboard-convert "gfm-raw_html")
+                   (concat "![A](https://x.org/a.png)\n\n"
+                           "|     |     |\n|-----|-----|\n| a   | b   |")))))
+
+(ert-deftest rich-text-test-convert-inline-code ()
+  (skip-unless (executable-find "pandoc"))
+  (rich-text-test-with-clipboard
+      "<p>run <code class=\"python\" id=\"y\">x</code></p>"
+    (should (equal (rich-text-clipboard-convert "org") "run =x="))
+    (should (equal (rich-text-clipboard-convert "gfm-raw_html") "run `x`"))))
+
+(ert-deftest rich-text-test-lua-filter-exists ()
+  (should (file-readable-p rich-text-lua-filter)))
 
 (ert-deftest rich-text-test-convert-utf8 ()
   (skip-unless (executable-find "pandoc"))

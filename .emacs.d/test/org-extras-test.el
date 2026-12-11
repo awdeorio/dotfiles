@@ -62,6 +62,15 @@ Point starts at the | in BUFFER, which is removed."
     (should (equal (buffer-string)
                    "* Top\n** Sub\nbody\n*** A\ntext\n\n*** B\n**** C\n"))))
 
+(ert-deftest org-extras-test-paste-mid-section ()
+  ;; Text after point ends up under the last pasted heading
+  (org-extras-test-paste "* Top\nbody\n|more\n" "*** A\ntext"
+    (should (equal (buffer-string) "* Top\nbody\n** A\ntext\nmore\n"))))
+
+(ert-deftest org-extras-test-paste-before-first-heading ()
+  (org-extras-test-paste "preamble\n|\n* Later\n" "*** A\n**** B"
+    (should (equal (buffer-string) "preamble\n* A\n** B\n\n* Later\n"))))
+
 (ert-deftest org-extras-test-paste-heading-mid-line ()
   (org-extras-test-paste "* Top\nnote|" "* A"
     (should (equal (buffer-string) "* Top\nnote\n** A\n"))))

@@ -14,6 +14,16 @@ local function clear(el)
   return el
 end
 
+-- Google Docs bolds heading text with an inline style, which
+-- rich-text.el turns into <b>.  Headings are bold already, so unwrap it.
+--   <h2><b>Title</b></h2>  =>  ** Title, not ** *Title*
+local function header(el)
+  el.content = el.content:walk({
+    Strong = function(s) return s.content end,
+  })
+  return clear(el)
+end
+
 -- Keep only the first class, which pandoc reads as the language
 local function keep_language(el)
   el.attr = pandoc.Attr("", { el.classes[1] })
@@ -27,7 +37,7 @@ end
 
 return {
   {
-    Header = clear,
+    Header = header,
     Link = clear,
     Image = clear,
     Table = clear,
