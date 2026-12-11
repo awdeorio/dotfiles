@@ -12,7 +12,7 @@
 (require 'cl-lib)
 
 ;; Silence byte-compile warning; rich-text is required at runtime
-(declare-function rich-text-yank-convert "rich-text" (to))
+(declare-function rich-text-yank-convert "rich-text" (to html))
 (declare-function rich-text-copy-html "rich-text" (html))
 
 ;; Speed keys on headings, bound in init.el.  Active at column 0 of a
@@ -300,22 +300,26 @@ as rich text.  See `rich-text-copy-html'."
   (deactivate-mark))
 
 ;; Yank rich text from the clipboard as markdown, e.g., from Google
-;; Docs.  C-c y
-(defun markdown-yank-rich-text ()
-  "Yank the clipboard's rich text (HTML) as GitHub Flavored Markdown.
-Converts with pandoc; see `rich-text-yank-convert'.  Falls back to
-`yank' when the clipboard holds no HTML."
-  (interactive)
+;; Docs, with `yank-media'.  C-c y
+(defun markdown-yank-rich-text-setup ()
+  "Register `markdown-yank-rich-text' with `yank-media' in this buffer.
+Added to `markdown-mode-hook' in init.el."
+  (yank-media-handler "text/html" #'markdown-yank-rich-text))
+
+(defun markdown-yank-rich-text (_type html)
+  "Insert HTML from the clipboard as GitHub Flavored Markdown.
+Converts with pandoc; see `rich-text-yank-convert'.  Headings nest
+under the heading at point.  Like `yank', set the mark at the start of
+the inserted text."
   (require 'rich-text)
-  (let ((md (rich-text-yank-convert "gfm-raw_html")))
-    (if (not md)
-        (progn (message "No rich text on clipboard; plain yank") (yank))
-      (setq md (markdown-yank--demote-headings md (markdown-level-at-point)))
-      (push-mark)
-      ;; A heading must start a line
-      (when (and (not (bolp)) (string-match-p "^#+ " md))
-        (insert "\n"))
-      (insert md "\n"))))
+  (let ((md (markdown-yank--demote-headings
+             (rich-text-yank-convert "gfm-raw_html" html)
+             (markdown-level-at-point))))
+    (push-mark)
+    ;; A heading must start a line
+    (when (and (not (bolp)) (string-match-p "^#+ " md))
+      (insert "\n"))
+    (insert md "\n")))
 
 (provide 'markdown-extras)
 ;;; markdown-extras.el ends here

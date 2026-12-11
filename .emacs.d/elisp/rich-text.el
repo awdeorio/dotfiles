@@ -9,9 +9,10 @@
 ;; HTML.  `rich-text-copy-html' cleans it up so it pastes into Gmail and
 ;; Google Docs without extra space, then copies it as text/html.
 ;;
-;; Yank: `org-yank-rich-text' and `markdown-yank-rich-text' call
-;; `rich-text-yank-convert', which reads the clipboard's text/html,
-;; cleans it up, and converts it with pandoc and rich-text.lua.
+;; Yank: `yank-media' passes the clipboard's text/html to the handlers
+;; `org-yank-rich-text' and `markdown-yank-rich-text'.  They call
+;; `rich-text-yank-convert', which cleans it up and converts it with
+;; pandoc and rich-text.lua.
 ;;
 ;; macOS only.
 
@@ -92,12 +93,6 @@ clipboard."
     (unless (eq status 0) (error "Clipboard copy failed: %s" status))
     (message "Copied region as HTML")))
 
-(defun rich-text-yank-html ()
-  "Return the clipboard's text/html contents as a string, or nil."
-  ;; An empty string means the clipboard holds no HTML
-  (let ((html (gui-get-selection 'CLIPBOARD 'text/html)))
-    (unless (equal html "") html)))
-
 (defun rich-text-yank-cleanup (html)
   "Return clipboard HTML adjusted for a clean pandoc conversion.
 Each step below shows an example input and output."
@@ -141,41 +136,40 @@ Each step below shows an example input and output."
   (expand-file-name "rich-text.lua" (file-name-directory (macroexp-file-name)))
   "Pandoc filter that drops HTML attributes from yanked rich text.")
 
-(defun rich-text-yank-convert (to)
-  "Return the clipboard's HTML converted by pandoc to format TO, or nil.
+(defun rich-text-yank-convert (to html)
+  "Return HTML converted by pandoc to format TO.
 TO is a pandoc writer, with extensions, like \"org\" or
-\"gfm-raw_html\".  Returns nil when the clipboard holds no HTML."
-  (when-let* ((html (rich-text-yank-html)))
-    (unless (executable-find "pandoc") (user-error "Need pandoc"))
-    (with-temp-buffer
-      (insert (rich-text-yank-cleanup html))
-      (let ((coding-system-for-read 'utf-8)
-            (coding-system-for-write 'utf-8))
-        (unless (eq 0 (call-process-region (point-min) (point-max) "pandoc"
-                                           t t nil "-f" "html-auto_identifiers" "-t" to
-                                           "--wrap=none"
-                                           "-L" rich-text-lua-filter))
-          (error "pandoc failed: %s" (buffer-string))))
-      ;; Lines holding only a line break, from <br> between blocks: \\
-      ;; in org, \ in markdown
+\"gfm-raw_html\"."
+  (unless (executable-find "pandoc") (user-error "Need pandoc"))
+  (with-temp-buffer
+    (insert (rich-text-yank-cleanup html))
+    (let ((coding-system-for-read 'utf-8)
+          (coding-system-for-write 'utf-8))
+      (unless (eq 0 (call-process-region (point-min) (point-max) "pandoc"
+                                         t t nil "-f" "html-auto_identifiers" "-t" to
+                                         "--wrap=none"
+                                         "-L" rich-text-lua-filter))
+        (error "pandoc failed: %s" (buffer-string))))
+    ;; Lines holding only a line break, from <br> between blocks: \\
+    ;; in org, \ in markdown
+    (goto-char (point-min))
+    (while (re-search-forward "^[ \t]*\\\\\\{1,2\\}[ \t]*$" nil t)
+      (replace-match ""))
+    ;; Pandoc's org writer straightens a closing curly quote but not an
+    ;; opening one.  Straighten all curly quotes; org exports straight
+    ;; quotes as smart quotes.
+    ;;   ‘A’ “B”  =>  'A' "B"
+    (when (string-prefix-p "org" to)
       (goto-char (point-min))
-      (while (re-search-forward "^[ \t]*\\\\\\{1,2\\}[ \t]*$" nil t)
-        (replace-match ""))
-      ;; Pandoc's org writer straightens a closing curly quote but not an
-      ;; opening one.  Straighten all curly quotes; org exports straight
-      ;; quotes as smart quotes.
-      ;;   ‘A’ “B”  =>  'A' "B"
-      (when (string-prefix-p "org" to)
-        (goto-char (point-min))
-        (while (re-search-forward "[‘’]" nil t) (replace-match "'"))
-        (goto-char (point-min))
-        (while (re-search-forward "[“”]" nil t) (replace-match "\"")))
-      ;; Trailing whitespace, then extra blank lines
+      (while (re-search-forward "[‘’]" nil t) (replace-match "'"))
       (goto-char (point-min))
-      (while (re-search-forward "[ \t]+$" nil t) (replace-match ""))
-      (goto-char (point-min))
-      (while (re-search-forward "\n\n\n+" nil t) (replace-match "\n\n"))
-      (string-trim (buffer-string)))))
+      (while (re-search-forward "[“”]" nil t) (replace-match "\"")))
+    ;; Trailing whitespace, then extra blank lines
+    (goto-char (point-min))
+    (while (re-search-forward "[ \t]+$" nil t) (replace-match ""))
+    (goto-char (point-min))
+    (while (re-search-forward "\n\n\n+" nil t) (replace-match "\n\n"))
+    (string-trim (buffer-string))))
 
 (provide 'rich-text)
 

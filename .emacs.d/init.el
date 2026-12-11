@@ -504,7 +504,7 @@ package NAME/ARGS asks for is already in `package-activated-list'."
 ;;
 ;; Custom keys:
 ;;   C-c w  markdown-copy-rich-text
-;;   C-c y  markdown-yank-rich-text
+;;   C-c y  yank-media, rich text via markdown-yank-rich-text
 ;;   S-TAB  cycle buffer, CONTENTS shows top heading level
 ;;
 ;; Speed keys, at the start of a heading line, skipping code blocks:
@@ -529,7 +529,7 @@ package NAME/ARGS asks for is already in `package-activated-list'."
   :bind (:map markdown-mode-map
          ("<backtab>" . markdown-shifttab-top-level)
          ("C-c w"     . markdown-copy-rich-text)
-         ("C-c y"     . markdown-yank-rich-text)
+         ("C-c y"     . yank-media)
          :map markdown-mode-map
          :filter (markdown-speed-position-p)
          ("n" . markdown-next-visible-heading)
@@ -558,7 +558,8 @@ package NAME/ARGS asks for is already in `package-activated-list'."
   (setq markdown-command "multimarkdown")
   (setq markdown-fontify-code-blocks-natively t)
   (setq markdown-gfm-use-electric-backquote nil)
-  :hook (markdown-mode . visual-line-mode)
+  :hook ((markdown-mode . visual-line-mode)
+         (markdown-mode . markdown-yank-rich-text-setup))
   ;; flyspell handled by flyspell use-package block
   :config
   ;; markdown-mode.el self-registers a broad auto-mode-alist entry for
@@ -1065,30 +1066,6 @@ Subsequent calls cycle through available completions."
   :ensure t
   :after org)
 
-;; org-extras - org helper commands, in elisp/org-extras.el
-;;
-;; Autoloads only, so org opens without loading it.  Comes before the
-;; org block so org's :bind finds these autoloads instead of making its
-;; own from "org".  The org block binds the keys and adds the hooks.
-(use-package org-extras
-  :commands (org-add-created-property
-             org-archive-done-tasks-file
-             org-copy-rich-text
-             org-goto-first-heading
-             org-goto-last-heading
-             org-insert-file-local-mode-variable
-             org-insert-gmail-link
-             org-insert-wait-heading
-             org-item-speed-command-activate
-             org-item-speed-command-help
-             org-move-subtree-to-bottom
-             org-move-subtree-to-top
-             org-yank-rich-text
-             org-set-tags-command-hippie-expand
-             org-speed-down
-             org-speed-next-visible
-             org-speed-previous-visible))
-
 ;; Org - outlines, TODO lists, and agenda
 ;; https://orgmode.org
 ;;
@@ -1098,7 +1075,7 @@ Subsequent calls cycle through available completions."
 ;;   C-c c         capture
 ;;   C-c w         copy region as rich text (org-mode-map)
 ;;   C-c e         paste Gmail URL as org link (org-mode-map)
-;;   C-c y         yank rich text (HTML) as org (org-mode-map)
+;;   C-c y         yank-media, rich text as org (org-mode-map)
 ;;   C-M-S-<down>  move subtree to bottom of parent
 ;;   C-M-S-<up>    move subtree to top of parent
 ;;
@@ -1119,17 +1096,21 @@ Subsequent calls cycle through available completions."
 ;;   k             cut subtree or item with children
 ;;   ?             list speed keys for this heading or item
 (use-package org
+  ;; Defined in org-extras, required by :config
+  :functions (org-item-speed-command-activate
+              org-set-tags-command-hippie-expand)
   :bind (("C-c l" . org-store-link)
          ("C-c a" . org-agenda)
          ("C-c c" . org-capture)
          :map org-mode-map
          ("C-c e"        . org-insert-gmail-link)
          ("C-c w"        . org-copy-rich-text)
-         ("C-c y"        . org-yank-rich-text)
+         ("C-c y"        . yank-media)
          ("C-M-S-<down>" . org-move-subtree-to-bottom)
          ("C-M-S-<up>"   . org-move-subtree-to-top))
 
-  :hook (org-mode . auto-revert-mode)   ; for Dropbox
+  :hook ((org-mode . auto-revert-mode)   ; for Dropbox
+         (org-mode . org-yank-rich-text-setup))
 
   :init
   (setq org-use-speed-commands t)
@@ -1144,8 +1125,9 @@ Subsequent calls cycle through available completions."
   (setq org-modules nil)
 
   :config
-  ;; Helper commands live in elisp/org-extras.el, autoloaded by the
-  ;; org-extras block above
+  ;; Helper commands live in elisp/org-extras.el
+  (require 'org-extras)
+
   ;; Speed keys, including customizations to extend to list items
   (add-to-list 'org-speed-commands '("n" . org-speed-next-visible))
   (add-to-list 'org-speed-commands '("p" . org-speed-previous-visible))

@@ -11,10 +11,20 @@
 
 (require 'org)
 (require 'org-list)
-(require 'hippie-exp)
+;; hippie-exp is loaded by `hippie-expand', the only caller of the
+;; try-functions below, so org files open without it
+(defvar he-expand-list)
+(defvar he-tried-table)
+(defvar he-search-string)
+(defvar he-string-end)
+(defvar hippie-expand-try-functions-list)
+(declare-function he-init-string "hippie-exp" (beg end))
+(declare-function he-string-member "hippie-exp" (str lst &optional trans-case))
+(declare-function he-reset-string "hippie-exp" ())
+(declare-function he-substitute-string "hippie-exp" (str &optional trans-case))
 (declare-function clean-url "init" (url))
 (declare-function rich-text-copy-html "rich-text" (html))
-(declare-function rich-text-yank-convert "rich-text" (to))
+(declare-function rich-text-yank-convert "rich-text" (to html))
 
 ;; Dynamic, so the let in `org-copy-rich-text' affects the export
 (defvar org-html-htmlize-output-type)
@@ -332,22 +342,26 @@ Yanked headings then nest under the heading at point.
              t t nil 1))))
       (buffer-string))))
 
-;; Yank rich text from the clipboard as Org, e.g., from Google Docs.  C-c y
-(defun org-yank-rich-text ()
-  "Yank the clipboard's rich text (HTML) as Org markup.
-Converts with pandoc; see `rich-text-yank-convert'.  Falls back to
-`yank' when the clipboard holds no HTML."
-  (interactive)
+;; Yank rich text from the clipboard as Org, e.g., from Google Docs, with
+;; `yank-media'.  C-c y
+(defun org-yank-rich-text-setup ()
+  "Register `org-yank-rich-text' with `yank-media' in this buffer.
+Added to `org-mode-hook' in init.el."
+  (yank-media-handler "text/html" #'org-yank-rich-text))
+
+(defun org-yank-rich-text (_type html)
+  "Insert HTML from the clipboard as Org markup.
+Converts with pandoc; see `rich-text-yank-convert'.  Headings nest
+under the heading at point.  Like `yank', set the mark at the start of
+the inserted text."
   (require 'rich-text)
-  (let ((org (rich-text-yank-convert "org")))
-    (if (not org)
-        (progn (message "No rich text on clipboard; plain yank") (yank))
-      (setq org (org-yank--demote-headings org (or (org-current-level) 0)))
-      (push-mark)
-      ;; A heading must start a line
-      (when (and (not (bolp)) (string-match-p "^\\*+ " org))
-        (insert "\n"))
-      (insert org "\n"))))
+  (let ((org (org-yank--demote-headings (rich-text-yank-convert "org" html)
+                                        (or (org-current-level) 0))))
+    (push-mark)
+    ;; A heading must start a line
+    (when (and (not (bolp)) (string-match-p "^\\*+ " org))
+      (insert "\n"))
+    (insert org "\n")))
 
 ;; Paste a Gmail URL from the clipboard as an Org link.
 ;; Silence byte-compile warning; ol is loaded by org at runtime

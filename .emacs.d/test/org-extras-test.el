@@ -43,9 +43,20 @@ Point starts at the | in BUFFER, which is removed."
      (search-forward "|")
      (delete-char -1)
      (cl-letf (((symbol-function 'rich-text-yank-convert)
-                (lambda (_to) ,converted)))
-       (org-yank-rich-text))
+                (lambda (_to _html) ,converted)))
+       (org-yank-rich-text 'text/html "<p>html</p>"))
      ,@body))
+
+(ert-deftest org-extras-test-yank-converts-html ()
+  (with-temp-buffer
+    (org-mode)
+    (cl-letf (((symbol-function 'rich-text-yank-convert)
+               (lambda (to html)
+                 (should (equal to "org"))
+                 (should (equal html "<b>A</b>"))
+                 "*A*")))
+      (org-yank-rich-text 'text/html "<b>A</b>"))
+    (should (equal (buffer-string) "*A*\n"))))
 
 (ert-deftest org-extras-test-yank-nests-headings ()
   (org-extras-test-yank "* Top\n** Sub\n|" "** A\ntext\n*** B"
@@ -79,10 +90,5 @@ Point starts at the | in BUFFER, which is removed."
   (org-extras-test-yank "* Top\n|" "text"
     (should (= (mark) 7))
     (should (= (point) (point-max)))))
-
-(ert-deftest org-extras-test-yank-falls-back-to-yank ()
-  (let ((kill-ring '("plain")))
-    (org-extras-test-yank "|" nil
-      (should (equal (buffer-string) "plain")))))
 
 ;;; org-extras-test.el ends here

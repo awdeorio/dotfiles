@@ -61,9 +61,20 @@ Point starts at the | in BUFFER, which is removed."
      (search-forward "|")
      (delete-char -1)
      (cl-letf (((symbol-function 'rich-text-yank-convert)
-                (lambda (_to) ,converted)))
-       (markdown-yank-rich-text))
+                (lambda (_to _html) ,converted)))
+       (markdown-yank-rich-text 'text/html "<p>html</p>"))
      ,@body))
+
+(ert-deftest markdown-extras-test-yank-converts-html ()
+  (with-temp-buffer
+    (gfm-mode)
+    (cl-letf (((symbol-function 'rich-text-yank-convert)
+               (lambda (to html)
+                 (should (equal to "gfm-raw_html"))
+                 (should (equal html "<b>A</b>"))
+                 "**A**")))
+      (markdown-yank-rich-text 'text/html "<b>A</b>"))
+    (should (equal (buffer-string) "**A**\n"))))
 
 (ert-deftest markdown-extras-test-yank-nests-headings ()
   (markdown-extras-test-yank "# Top\n## Sub\n|" "## A\n\ntext\n\n### B"
@@ -103,10 +114,5 @@ Point starts at the | in BUFFER, which is removed."
 (ert-deftest markdown-extras-test-yank-heading-mid-line ()
   (markdown-extras-test-yank "# Top\nnote|" "# A"
     (should (equal (buffer-string) "# Top\nnote\n## A\n"))))
-
-(ert-deftest markdown-extras-test-yank-falls-back-to-yank ()
-  (let ((kill-ring '("plain")))
-    (markdown-extras-test-yank "|" nil
-      (should (equal (buffer-string) "plain")))))
 
 ;;; markdown-extras-test.el ends here
