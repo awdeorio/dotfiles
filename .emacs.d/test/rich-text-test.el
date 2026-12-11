@@ -82,16 +82,6 @@
     (should-not (string-match-p "<li[^>]*>\\s-*<p" html))
     (should-not (string-match-p "</p>\\s-*</li>" html))))
 
-(ert-deftest rich-text-test-cleanup-strips-attributes ()
-  (should (equal (rich-text-html-import-cleanup
-                  (concat "<h2 id=\"x\" class='c' style=\"a: b;\">H</h2>"
-                          "<a href=\"u\" target=_blank>L</a>"))
-                 "<h2>H</h2><a href=\"u\">L</a>")))
-
-(ert-deftest rich-text-test-cleanup-attributes-in-text-unchanged ()
-  (let ((html "<p>set style=\"x\" here</p>"))
-    (should (equal (rich-text-html-import-cleanup html) html))))
-
 (ert-deftest rich-text-test-cleanup-nbsp ()
   (should (equal (rich-text-html-import-cleanup "a&nbsp;b c") "a b c")))
 
@@ -167,6 +157,51 @@
   (rich-text-test-with-clipboard "<p>A</p><br><br><br><p>B</p>"
     (should (equal (rich-text-clipboard-convert "org") "A\n\nB"))
     (should (equal (rich-text-clipboard-convert "gfm-raw_html") "A\n\nB"))))
+
+(ert-deftest rich-text-test-convert-drops-heading-attributes ()
+  (skip-unless (executable-find "pandoc"))
+  (rich-text-test-with-clipboard
+      (concat "<h3 id=\"a\" class='c' style=\"a: b;\" lang=\"en\""
+              " data-x=\"1\">A</h3><p>b</p>")
+    (should (equal (rich-text-clipboard-convert "org") "*** A\nb"))
+    (should (equal (rich-text-clipboard-convert "gfm-raw_html")
+                   "### A\n\nb"))))
+
+(ert-deftest rich-text-test-convert-no-auto-identifiers ()
+  (skip-unless (executable-find "pandoc"))
+  (rich-text-test-with-clipboard "<h3>Amy J. Ko</h3><p>b</p>"
+    (should (equal (rich-text-clipboard-convert "org") "*** Amy J. Ko\nb"))))
+
+(ert-deftest rich-text-test-convert-unwraps-divs-and-spans ()
+  (skip-unless (executable-find "pandoc"))
+  (rich-text-test-with-clipboard
+      (concat "<div class=\"note\" lang=\"en\"><p>a"
+              " <span lang=\"fr\" data-x=\"1\">b</span></p></div>")
+    (should (equal (rich-text-clipboard-convert "org") "a b"))
+    (should (equal (rich-text-clipboard-convert "gfm-raw_html") "a b"))))
+
+(ert-deftest rich-text-test-convert-drops-link-attributes ()
+  (skip-unless (executable-find "pandoc"))
+  (rich-text-test-with-clipboard
+      "<p><a href=\"https://x.org/\" target=_blank class=\"c\">L</a></p>"
+    (should (equal (rich-text-clipboard-convert "org") "[[https://x.org/][L]]"))
+    (should (equal (rich-text-clipboard-convert "gfm-raw_html")
+                   "[L](https://x.org/)"))))
+
+(ert-deftest rich-text-test-convert-keeps-code-language ()
+  (skip-unless (executable-find "pandoc"))
+  (rich-text-test-with-clipboard
+      "<pre class=\"python\" id=\"x\"><code>x = 1</code></pre>"
+    (should (equal (rich-text-clipboard-convert "org")
+                   "#+begin_src python\nx = 1\n#+end_src"))
+    (should (equal (rich-text-clipboard-convert "gfm-raw_html")
+                   "``` python\nx = 1\n```"))))
+
+(ert-deftest rich-text-test-convert-attributes-in-text-unchanged ()
+  (skip-unless (executable-find "pandoc"))
+  (rich-text-test-with-clipboard "<p>set style=\"x\" here</p>"
+    (should (equal (rich-text-clipboard-convert "org")
+                   "set style=\"x\" here"))))
 
 (ert-deftest rich-text-test-convert-utf8 ()
   (skip-unless (executable-find "pandoc"))

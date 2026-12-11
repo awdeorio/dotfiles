@@ -70,6 +70,20 @@ Point starts at the | in BUFFER, which is removed."
     (should (equal (buffer-string)
                    "# Top\n## Sub\n### A\n\ntext\n\n#### B\n"))))
 
+(ert-deftest markdown-extras-test-paste-in-h1-body ()
+  (markdown-extras-test-paste "# Top\n\nbody\n\n|"
+      "### A\n\ntext\n\n### B\n\n#### C"
+    (should (equal (buffer-string)
+                   (concat "# Top\n\nbody\n\n"
+                           "## A\n\ntext\n\n## B\n\n### C\n")))))
+
+(ert-deftest markdown-extras-test-paste-in-h2-body ()
+  (markdown-extras-test-paste "# Top\n\n## Sub\n\nbody\n\n|"
+      "### A\n\ntext\n\n### B\n\n#### C"
+    (should (equal (buffer-string)
+                   (concat "# Top\n\n## Sub\n\nbody\n\n"
+                           "### A\n\ntext\n\n### B\n\n#### C\n")))))
+
 (ert-deftest markdown-extras-test-paste-heading-mid-line ()
   (markdown-extras-test-paste "# Top\nnote|" "# A"
     (should (equal (buffer-string) "# Top\nnote\n## A\n"))))

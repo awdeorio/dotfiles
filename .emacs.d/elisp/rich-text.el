@@ -150,17 +150,6 @@ Each step below shows an example input and output."
                         (setq text (concat "<del>" text "</del>")))
                       text)))
                 html t t))
-         ;; Drop presentation attributes.  Org puts them in a heading's
-         ;; property drawer, and markdown keeps their tags as raw HTML.
-         ;;   <h2 id="x" style="...">A</h2>  =>  <h2>A</h2>
-         (html (replace-regexp-in-string
-                "<[a-zA-Z][^>]*>"
-                (lambda (tag)
-                  (replace-regexp-in-string
-                   (concat "\\s-+\\(?:style\\|class\\|id\\|target\\)="
-                           "\\(?:\"[^\"]*\"\\|'[^']*'\\|[^ \t\n>]*\\)")
-                   "" tag t t))
-                html t t))
          ;; Unwrap paragraphs in list items, which pandoc turns into loose
          ;; lists with blank lines between items.
          ;;   <li ...><p ...>one</p></li>  =>  <li>one</li>
@@ -170,6 +159,10 @@ Each step below shows an example input and output."
          ;;   a&nbsp;b  =>  a b
          (html (replace-regexp-in-string "&nbsp;\\|\u00a0" " " html)))
     html))
+
+(defconst rich-text-lua-filter
+  (expand-file-name "rich-text.lua" (file-name-directory (macroexp-file-name)))
+  "Pandoc filter that drops HTML attributes from pasted rich text.")
 
 (defun rich-text-clipboard-convert (to)
   "Return the clipboard's HTML converted by pandoc to format TO, or nil.
@@ -183,7 +176,8 @@ TO is a pandoc writer, with extensions, like \"org\" or
             (coding-system-for-write 'utf-8))
         (unless (eq 0 (call-process-region (point-min) (point-max) "pandoc"
                                            t t nil "-f" "html-auto_identifiers" "-t" to
-                                           "--wrap=none"))
+                                           "--wrap=none"
+                                           "-L" rich-text-lua-filter))
           (error "pandoc failed: %s" (buffer-string))))
       ;; Lines holding only a line break, from <br> between blocks: \\
       ;; in org, \ in markdown

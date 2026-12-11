@@ -51,6 +51,17 @@ Point starts at the | in BUFFER, which is removed."
   (org-extras-test-paste "* Top\n** Sub\n|" "** A\ntext\n*** B"
     (should (equal (buffer-string) "* Top\n** Sub\n*** A\ntext\n**** B\n"))))
 
+(ert-deftest org-extras-test-paste-in-h1-body ()
+  (org-extras-test-paste "* Top\nbody\n|" "*** A\ntext\n\n*** B\n**** C"
+    (should (equal (buffer-string)
+                   "* Top\nbody\n** A\ntext\n\n** B\n*** C\n"))))
+
+(ert-deftest org-extras-test-paste-in-h2-body ()
+  (org-extras-test-paste "* Top\n** Sub\nbody\n|"
+      "*** A\ntext\n\n*** B\n**** C"
+    (should (equal (buffer-string)
+                   "* Top\n** Sub\nbody\n*** A\ntext\n\n*** B\n**** C\n"))))
+
 (ert-deftest org-extras-test-paste-heading-mid-line ()
   (org-extras-test-paste "* Top\nnote|" "* A"
     (should (equal (buffer-string) "* Top\nnote\n** A\n"))))
