@@ -12,6 +12,8 @@
 ;; Yank: `org-yank-rich-text' and `markdown-yank-rich-text' call
 ;; `rich-text-yank-convert', which reads the clipboard's text/html,
 ;; cleans it up, and converts it with pandoc and rich-text.lua.
+;;
+;; macOS only.
 
 ;;; Code:
 
@@ -76,56 +78,25 @@ Each step below shows an example input and output."
 (defun rich-text-copy-html (html)
   "Clean up HTML and copy it to the clipboard as type text/html.
 Gmail and Google Docs then paste bold, bullets, links, etc. natively.
-Uses osascript on macOS, otherwise wl-copy or xclip."
+Uses osascript, since Emacs can set only plain text on the macOS
+clipboard."
   (let* ((html (rich-text-copy-cleanup html))
          (status
           (with-temp-buffer
-            (cond
-             ((eq system-type 'darwin)
-              ;; Script on stdin avoids argument length limits
-              (insert "set the clipboard to «data HTML"
-                      (mapconcat (lambda (b) (format "%02X" b))
-                                 (encode-coding-string html 'utf-8) "")
-                      "»")
-              (call-process-region (point-min) (point-max) "osascript"))
-             ((and (getenv "WAYLAND_DISPLAY") (executable-find "wl-copy"))
-              (insert html)
-              (call-process-region (point-min) (point-max) "wl-copy"
-                                   nil nil nil "--type" "text/html"))
-             ((executable-find "xclip")
-              (insert html)
-              (call-process-region (point-min) (point-max) "xclip"
-                                   nil nil nil "-selection" "clipboard"
-                                   "-t" "text/html"))
-             (t (user-error "Need osascript, wl-copy, or xclip"))))))
+            ;; Script on stdin avoids argument length limits
+            (insert "set the clipboard to «data HTML"
+                    (mapconcat (lambda (b) (format "%02X" b))
+                               (encode-coding-string html 'utf-8) "")
+                    "»")
+            (call-process-region (point-min) (point-max) "osascript"))))
     (unless (eq status 0) (error "Clipboard copy failed: %s" status))
     (message "Copied region as HTML")))
 
 (defun rich-text-yank-html ()
-  "Return the clipboard's text/html contents as a string, or nil.
-Uses osascript on macOS, otherwise wl-paste or xclip."
-  (let ((coding-system-for-read 'utf-8))
-    (cond
-     ((eq system-type 'darwin)
-      ;; osascript prints the HTML as hex: «data HTML3C6D...»
-      (let ((out (shell-command-to-string
-                  "osascript -e 'the clipboard as «class HTML»' 2>/dev/null")))
-        (when (string-match "«data HTML\\([0-9A-Fa-f]*\\)»" out)
-          (let* ((hex (match-string 1 out))
-                 (bytes (make-string (/ (length hex) 2) 0 nil)))
-            (dotimes (i (length bytes))
-              (aset bytes i (string-to-number
-                             (substring hex (* 2 i) (+ 2 (* 2 i))) 16)))
-            (decode-coding-string bytes 'utf-8)))))
-     ((and (getenv "WAYLAND_DISPLAY") (executable-find "wl-paste"))
-      (with-temp-buffer
-        (when (eq 0 (call-process "wl-paste" nil t nil "--type" "text/html"))
-          (buffer-string))))
-     ((executable-find "xclip")
-      (with-temp-buffer
-        (when (eq 0 (call-process "xclip" nil t nil "-selection" "clipboard"
-                                  "-o" "-t" "text/html"))
-          (buffer-string)))))))
+  "Return the clipboard's text/html contents as a string, or nil."
+  ;; An empty string means the clipboard holds no HTML
+  (let ((html (gui-get-selection 'CLIPBOARD 'text/html)))
+    (unless (equal html "") html)))
 
 (defun rich-text-yank-cleanup (html)
   "Return clipboard HTML adjusted for a clean pandoc conversion.

@@ -56,6 +56,26 @@
   `(cl-letf (((symbol-function 'rich-text-yank-html) (lambda () ,html)))
      ,@body))
 
+;;; rich-text-yank-html
+
+(defmacro rich-text-test-with-selection (selection &rest body)
+  "Run BODY with the clipboard's text/html holding SELECTION."
+  (declare (indent 1))
+  `(cl-letf (((symbol-function 'gui-get-selection)
+              (lambda (&rest _) ,selection)))
+     ,@body))
+
+(ert-deftest rich-text-test-yank-html ()
+  (rich-text-test-with-selection "<b>A</b>"
+    (should (equal (rich-text-yank-html) "<b>A</b>"))))
+
+(ert-deftest rich-text-test-yank-html-empty ()
+  ;; Emacs returns "" when the clipboard holds no HTML
+  (rich-text-test-with-selection ""
+    (should-not (rich-text-yank-html)))
+  (rich-text-test-with-selection nil
+    (should-not (rich-text-yank-html))))
+
 ;;; rich-text-yank-cleanup
 
 (defconst rich-text-test-claude-html
