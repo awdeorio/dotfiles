@@ -12,7 +12,8 @@
 (require 'cl-lib)
 
 ;; Silence byte-compile warning; rich-text is required at runtime
-(declare-function rich-text-clipboard-convert "rich-text" (to))
+(declare-function rich-text-paste-convert "rich-text" (to))
+(declare-function rich-text-copy-html "rich-text" (html))
 
 ;; Speed keys on headings, bound in init.el.  Active at column 0 of a
 ;; heading's first line, skipping code blocks and setext underlines.
@@ -280,15 +281,33 @@ Pasted headings then nest under the heading at point.  Levels stop at
                               t t nil 1))))))
       (buffer-string))))
 
+;; Copy region as rich text for pasting into Gmail and Google Docs.  C-c w
+(defun markdown-copy-rich-text (beg end)
+  "Convert the region from BEG to END to HTML with pandoc and copy it
+as rich text.  See `rich-text-copy-html'."
+  (interactive "r")
+  (unless (use-region-p) (user-error "No active region"))
+  (unless (executable-find "pandoc") (user-error "Need pandoc"))
+  (require 'rich-text)
+  (let ((md (buffer-substring-no-properties beg end)))
+    (rich-text-copy-html
+     (with-temp-buffer
+       (insert md)
+       (unless (eq 0 (call-process-region (point-min) (point-max) "pandoc"
+                                          t t nil "-f" "gfm" "-t" "html"))
+         (error "pandoc failed: %s" (buffer-string)))
+       (buffer-string))))
+  (deactivate-mark))
+
 ;; Paste rich text from the clipboard as markdown, e.g., from Google
 ;; Docs.  C-c y
 (defun markdown-paste-rich-text ()
   "Paste the clipboard's rich text (HTML) as GitHub Flavored Markdown.
-Converts with pandoc; see `rich-text-clipboard-convert'.  Falls back to
+Converts with pandoc; see `rich-text-paste-convert'.  Falls back to
 `yank' when the clipboard holds no HTML."
   (interactive)
   (require 'rich-text)
-  (let ((md (rich-text-clipboard-convert "gfm-raw_html")))
+  (let ((md (rich-text-paste-convert "gfm-raw_html")))
     (if (not md)
         (progn (message "No rich text on clipboard; plain yank") (yank))
       (setq md (markdown-paste--demote-headings md (markdown-level-at-point)))

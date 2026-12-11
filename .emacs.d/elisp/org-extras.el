@@ -13,10 +13,10 @@
 (require 'org-list)
 (require 'hippie-exp)
 (declare-function clean-url "init" (url))
-(declare-function copy-html-as-rich-text "rich-text" (html))
-(declare-function rich-text-clipboard-convert "rich-text" (to))
+(declare-function rich-text-copy-html "rich-text" (html))
+(declare-function rich-text-paste-convert "rich-text" (to))
 
-;; Dynamic, so the let in `org-copy-region-as-html' affects the export
+;; Dynamic, so the let in `org-copy-rich-text' affects the export
 (defvar org-html-htmlize-output-type)
 (defvar org-export-filter-headline-functions)
 (defvar org-export-filter-section-functions)
@@ -286,7 +286,7 @@ Space and digits always insert."
              `(user-error "No item speed key: %s" ,keys)))))
 
 ;; Copy region as rich text for pasting into Gmail and Google Docs.  C-c w
-(defun org-html-rich-text-unwrap (html _backend _info)
+(defun org-copy-rich-text--unwrap (html _backend _info)
   "Strip the outline <div> that wraps a headline or section in HTML."
   (if (string-match (concat "\\`[ \t\n]*<div \\(?:id=\"outline-container-"
                             "\\|class=\"outline-text-\\)[^>]*>")
@@ -294,9 +294,9 @@ Space and digits always insert."
       (replace-regexp-in-string "</div>[ \t\n]*\\'" ""
                                 (substring html (match-end 0)))
     html))
-(defun org-copy-region-as-html (beg end)
+(defun org-copy-rich-text (beg end)
   "Export the region from BEG to END to HTML and copy it as rich text.
-See `copy-html-as-rich-text'."
+See `rich-text-copy-html'."
   (interactive "r")
   (unless (use-region-p) (user-error "No active region"))
   (require 'ox-html)
@@ -305,9 +305,9 @@ See `copy-html-as-rich-text'."
   ;; Drop the outline <div>s around sections, which make Google Docs
   ;; paste everything bold.
   (let ((org-html-htmlize-output-type nil)
-        (org-export-filter-headline-functions '(org-html-rich-text-unwrap))
-        (org-export-filter-section-functions '(org-html-rich-text-unwrap)))
-    (copy-html-as-rich-text
+        (org-export-filter-headline-functions '(org-copy-rich-text--unwrap))
+        (org-export-filter-section-functions '(org-copy-rich-text--unwrap)))
+    (rich-text-copy-html
      (org-export-string-as (buffer-substring-no-properties beg end)
                            'html t '(:with-toc nil :section-numbers nil))))
   (deactivate-mark))
@@ -335,11 +335,11 @@ Pasted headings then nest under the heading at point.
 ;; Paste rich text from the clipboard as Org, e.g., from Google Docs.  C-c y
 (defun org-paste-rich-text ()
   "Paste the clipboard's rich text (HTML) as Org markup.
-Converts with pandoc; see `rich-text-clipboard-convert'.  Falls back to
+Converts with pandoc; see `rich-text-paste-convert'.  Falls back to
 `yank' when the clipboard holds no HTML."
   (interactive)
   (require 'rich-text)
-  (let ((org (rich-text-clipboard-convert "org")))
+  (let ((org (rich-text-paste-convert "org")))
     (if (not org)
         (progn (message "No rich text on clipboard; plain yank") (yank))
       (setq org (org-paste--demote-headings org (or (org-current-level) 0)))

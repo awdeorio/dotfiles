@@ -2,7 +2,7 @@
 --
 -- Drops HTML attributes, which pandoc's writers would otherwise keep: org
 -- puts a heading's in a property drawer and a div's in #+attr_html, and
--- markdown can keep them as raw HTML.  Used by `rich-text-clipboard-convert'
+-- markdown can keep them as raw HTML.  Used by `rich-text-paste-convert'
 -- in rich-text.el.
 --
 --   <h3 lang="en">A</h3>         =>  *** A, not a :PROPERTIES: drawer

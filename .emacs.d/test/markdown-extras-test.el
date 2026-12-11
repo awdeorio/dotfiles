@@ -60,7 +60,7 @@ Point starts at the | in BUFFER, which is removed."
      (goto-char (point-min))
      (search-forward "|")
      (delete-char -1)
-     (cl-letf (((symbol-function 'rich-text-clipboard-convert)
+     (cl-letf (((symbol-function 'rich-text-paste-convert)
                 (lambda (_to) ,converted)))
        (markdown-paste-rich-text))
      ,@body))

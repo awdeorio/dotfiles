@@ -503,7 +503,7 @@ package NAME/ARGS asks for is already in `package-activated-list'."
 ;; Markdown mode (.md)
 ;;
 ;; Custom keys:
-;;   C-c w  markdown-copy-region-as-html
+;;   C-c w  markdown-copy-rich-text
 ;;   C-c y  markdown-paste-rich-text
 ;;   S-TAB  cycle buffer, CONTENTS shows top heading level
 ;;
@@ -528,6 +528,7 @@ package NAME/ARGS asks for is already in `package-activated-list'."
   :commands (markdown-mode gfm-mode)
   :bind (:map markdown-mode-map
          ("<backtab>" . markdown-shifttab-top-level)
+         ("C-c w"     . markdown-copy-rich-text)
          ("C-c y"     . markdown-paste-rich-text)
          :map markdown-mode-map
          :filter (markdown-speed-position-p)
@@ -573,25 +574,6 @@ package NAME/ARGS asks for is already in `package-activated-list'."
 
   ;; Helper commands live in elisp/markdown-extras.el
   (require 'markdown-extras)
-
-  ;; Copy region as rich text for pasting into Gmail and Google Docs.  C-c w
-  (require 'rich-text)
-  (defun markdown-copy-region-as-html (beg end)
-    "Convert the region from BEG to END to HTML with pandoc and copy it
-as rich text.  See `copy-html-as-rich-text'."
-    (interactive "r")
-    (unless (use-region-p) (user-error "No active region"))
-    (unless (executable-find "pandoc") (user-error "Need pandoc"))
-    (let ((md (buffer-substring-no-properties beg end)))
-      (copy-html-as-rich-text
-       (with-temp-buffer
-         (insert md)
-         (unless (eq 0 (call-process-region (point-min) (point-max) "pandoc"
-                                            t t nil "-f" "gfm" "-t" "html"))
-           (error "pandoc failed: %s" (buffer-string)))
-         (buffer-string))))
-    (deactivate-mark))
-  (define-key markdown-mode-map (kbd "C-c w") #'markdown-copy-region-as-html)
   :ensure t)
 
 ;; Polymode: edit Slidev YAML front matter blocks as yaml-mode
@@ -1091,7 +1073,7 @@ Subsequent calls cycle through available completions."
 (use-package org-extras
   :commands (org-add-created-property
              org-archive-done-tasks-file
-             org-copy-region-as-html
+             org-copy-rich-text
              org-goto-first-heading
              org-goto-last-heading
              org-insert-file-local-mode-variable
@@ -1114,7 +1096,7 @@ Subsequent calls cycle through available completions."
 ;;   C-c l         store link
 ;;   C-c a         agenda
 ;;   C-c c         capture
-;;   C-c w         copy region as HTML rich text (org-mode-map)
+;;   C-c w         copy region as rich text (org-mode-map)
 ;;   C-c e         paste Gmail URL as org link (org-mode-map)
 ;;   C-c y         paste rich text (HTML) as org (org-mode-map)
 ;;   C-M-S-<down>  move subtree to bottom of parent
@@ -1142,7 +1124,7 @@ Subsequent calls cycle through available completions."
          ("C-c c" . org-capture)
          :map org-mode-map
          ("C-c e"        . org-insert-gmail-link)
-         ("C-c w"        . org-copy-region-as-html)
+         ("C-c w"        . org-copy-rich-text)
          ("C-c y"        . org-paste-rich-text)
          ("C-M-S-<down>" . org-move-subtree-to-bottom)
          ("C-M-S-<up>"   . org-move-subtree-to-top))

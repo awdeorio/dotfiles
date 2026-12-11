@@ -1,17 +1,23 @@
-;;; rich-text.el --- copy HTML to the clipboard as rich text -*- lexical-binding: t -*-
+;;; rich-text.el --- copy and paste rich text via the clipboard -*- lexical-binding: t -*-
 
 ;;; Commentary:
 
-;; Shared by `org-copy-region-as-html' (org-extras.el) and
-;; `markdown-copy-region-as-html' (init.el).  Cleans up HTML so it pastes
-;; into Gmail and Google Docs without extra space, then copies it as
-;; text/html.
+;; Shared by the org and markdown commands in org-extras.el and
+;; markdown-extras.el.
+;;
+;; Copy: `org-copy-rich-text' and `markdown-copy-rich-text' export to
+;; HTML.  `rich-text-copy-html' cleans it up so it pastes into Gmail and
+;; Google Docs without extra space, then copies it as text/html.
+;;
+;; Paste: `org-paste-rich-text' and `markdown-paste-rich-text' call
+;; `rich-text-paste-convert', which reads the clipboard's text/html,
+;; cleans it up, and converts it with pandoc and rich-text.lua.
 
 ;;; Code:
 
 (require 'subr-x)
 
-(defun rich-text-html-cleanup (html)
+(defun rich-text-copy-cleanup (html)
   "Return HTML adjusted to paste into Gmail and Google Docs.
 Paragraphs become <div>s like Gmail's own, with a blank line between
 them.  List margins are removed and strikethrough uses an inline style.
@@ -67,11 +73,11 @@ Each step below shows an example input and output."
     ;; Without a charset, pasted non-ASCII text can come out garbled
     (concat "<meta charset=\"utf-8\">" html)))
 
-(defun copy-html-as-rich-text (html)
+(defun rich-text-copy-html (html)
   "Clean up HTML and copy it to the clipboard as type text/html.
 Gmail and Google Docs then paste bold, bullets, links, etc. natively.
 Uses osascript on macOS, otherwise wl-copy or xclip."
-  (let* ((html (rich-text-html-cleanup html))
+  (let* ((html (rich-text-copy-cleanup html))
          (status
           (with-temp-buffer
             (cond
@@ -95,7 +101,7 @@ Uses osascript on macOS, otherwise wl-copy or xclip."
     (unless (eq status 0) (error "Clipboard copy failed: %s" status))
     (message "Copied region as HTML")))
 
-(defun rich-text-clipboard-html ()
+(defun rich-text-paste-html ()
   "Return the clipboard's text/html contents as a string, or nil.
 Uses osascript on macOS, otherwise wl-paste or xclip."
   (let ((coding-system-for-read 'utf-8))
@@ -121,7 +127,7 @@ Uses osascript on macOS, otherwise wl-paste or xclip."
                                   "-o" "-t" "text/html"))
           (buffer-string)))))))
 
-(defun rich-text-html-import-cleanup (html)
+(defun rich-text-paste-cleanup (html)
   "Return clipboard HTML adjusted for a clean pandoc conversion.
 Each step below shows an example input and output."
   (let* (;; Google Docs wraps everything in a non-bold <b>, which pandoc
@@ -164,14 +170,14 @@ Each step below shows an example input and output."
   (expand-file-name "rich-text.lua" (file-name-directory (macroexp-file-name)))
   "Pandoc filter that drops HTML attributes from pasted rich text.")
 
-(defun rich-text-clipboard-convert (to)
+(defun rich-text-paste-convert (to)
   "Return the clipboard's HTML converted by pandoc to format TO, or nil.
 TO is a pandoc writer, with extensions, like \"org\" or
 \"gfm-raw_html\".  Returns nil when the clipboard holds no HTML."
-  (when-let* ((html (rich-text-clipboard-html)))
+  (when-let* ((html (rich-text-paste-html)))
     (unless (executable-find "pandoc") (user-error "Need pandoc"))
     (with-temp-buffer
-      (insert (rich-text-html-import-cleanup html))
+      (insert (rich-text-paste-cleanup html))
       (let ((coding-system-for-read 'utf-8)
             (coding-system-for-write 'utf-8))
         (unless (eq 0 (call-process-region (point-min) (point-max) "pandoc"
