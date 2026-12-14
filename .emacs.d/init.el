@@ -1085,7 +1085,7 @@ Subsequent calls cycle through available completions."
 ;;   d             first child heading or item
 ;;   N / P         last / first heading in buffer
 ;;   Z / A         move subtree or item to bottom / top of parent
-;;   W             insert WAIT heading with CREATED
+;;   W             insert WAIT heading with CREATED (headings only)
 ;;   f / b         next / previous sibling heading or item
 ;;   u             parent heading or item
 ;;   U / D         move subtree or item up / down
@@ -1095,6 +1095,7 @@ Subsequent calls cycle through available completions."
 ;;   i             insert heading or item after current one
 ;;   t             cycle TODO on heading, toggle checkbox on item
 ;;   k             cut subtree or item with children
+;;   y             paste subtree above heading, or item above item
 ;;   o             open link in heading's entry or item, prompt if several
 ;;   ?             list speed keys for this heading or item
 (use-package org
@@ -1140,6 +1141,7 @@ Subsequent calls cycle through available completions."
   (add-to-list 'org-speed-commands '("Z" . org-move-subtree-to-bottom))
   (add-to-list 'org-speed-commands '("A" . org-move-subtree-to-top))
   (add-to-list 'org-speed-commands '("W" . org-insert-wait-heading))
+  (add-to-list 'org-speed-commands '("y" . org-paste-subtree))
   (add-hook 'org-speed-command-hook #'org-item-speed-command-activate t)
 
   ;; Table alignment treats currency like $3,770 and ~$119,000 as

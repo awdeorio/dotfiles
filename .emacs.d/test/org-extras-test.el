@@ -178,4 +178,64 @@ CHOICE is the label picked if prompted; prompting without it fails."
                  "|- a =https://v.com=\n  - [[https://b.com][b]]\n")
                 :type 'user-error))
 
+;;; org-speed-paste-item
+
+(defun org-extras-test-item-keys (text keys &optional kill)
+  "Press item speed KEYS, a string, at the | in TEXT.
+KILL is the latest kill.  Return the buffer text, with | at point."
+  (with-temp-buffer
+    (org-mode)
+    (insert text)
+    (goto-char (point-min))
+    (search-forward "|")
+    (delete-char -1)
+    (let ((interprogram-paste-function nil)
+          (interprogram-cut-function nil)
+          (kill-ring (and kill (list kill)))
+          (kill-ring-yank-pointer nil)
+          (before (buffer-string))
+          (last-command nil))
+      (setq kill-ring-yank-pointer kill-ring)
+      (condition-case err
+          (dolist (key (split-string keys "" t))
+            (call-interactively (org-item-speed-command-activate key)))
+        (user-error
+         (should (equal (buffer-string) before))
+         (signal (car err) (cdr err)))))
+    (insert "|")
+    (buffer-substring-no-properties (point-min) (point-max))))
+
+(ert-deftest org-extras-test-paste-item-undoes-cut ()
+  (dolist (text '("* H [1/2]\n|- [X] a\n  - a1\n- [ ] b\n"
+                  "- a\n  |- a1\n  - a2\n- b\n"
+                  "1. a\n|2. b\n   more\n3. c\n"
+                  "|- a\n\n- b\n\n- c\n"))
+    (should (equal (org-extras-test-item-keys text "ky") text))))
+
+(ert-deftest org-extras-test-paste-item-matches-target ()
+  ;; Indentation, with children
+  (should (equal (org-extras-test-item-keys
+                  "- a\n  |- a1\n" "y" "- x\n  - x1\n- z\n")
+                 "- a\n  |- x\n    - x1\n  - z\n  - a1\n"))
+  ;; Bullets, numbering, and children of a wider bullet
+  (should (equal (org-extras-test-item-keys
+                  "|1. a\n2. b\n" "y" "- x\n  - x1\n")
+                 "|1. x\n   - x1\n2. a\n3. b\n"))
+  ;; * is a bullet only when indented
+  (should (equal (org-extras-test-item-keys "|- a\n" "y" "  * x\n")
+                 "|- x\n- a\n"))
+  (should (equal (org-extras-test-item-keys "  |* a\n" "y" "- x")
+                 "  |* x\n  * a\n")))
+
+(ert-deftest org-extras-test-paste-item-updates-checkbox-count ()
+  (should (equal (org-extras-test-item-keys
+                  "* H [0/1]\n|- [ ] a\n" "y" "- [X] x\n")
+                 "* H [1/2]\n|- [X] x\n- [ ] a\n")))
+
+(ert-deftest org-extras-test-paste-item-not-a-list ()
+  (dolist (kill '("plain" "* H\n" "** H\n- x\n" "- x\n* H\n" "- x\ntext\n"
+                  "text\n- x\n" "  - x\n- z\n" ""))
+    (should-error (org-extras-test-item-keys "|- a\n" "y" kill)
+                  :type 'user-error)))
+
 ;;; org-extras-test.el ends here

@@ -251,6 +251,72 @@ checkbox statistics, then move to the next item's bullet."
         (org-update-checkbox-count-maybe)))
     (when (org-at-item-p) (back-to-indentation))))
 
+(defun org-speed--kill-as-items (kill indent bullet)
+  "Return KILL, a list, with top-level items at INDENT using BULLET.
+Return nil if KILL holds anything but list items, or an item shallower
+than the first, like `org-kill-is-subtree-p' for headings."
+  (with-temp-buffer
+    (delay-mode-hooks (org-mode))
+    (setq indent-tabs-mode nil)
+    ;; Drop leading blank lines, and all but one trailing, since two
+    ;; blank lines end a list
+    (insert (replace-regexp-in-string
+             "\\`\\(?:[ \t]*\n\\)+" ""
+             (substring-no-properties kill)))
+    (skip-chars-backward " \t\n")
+    (let ((blank (string-match-p "\n[ \t]*\n"
+                                 (buffer-substring (point) (point-max)))))
+      (delete-region (point) (point-max))
+      (insert (if blank "\n\n" "\n")))
+    (goto-char (point-min))
+    (when (org-at-item-p)
+      (let* ((shift (- indent (current-indentation)))
+             (struct (org-list-struct))
+             (top (org-list-get-ind (point-min) struct)))
+        (when (and (>= (org-list-get-bottom-point struct)
+                       (save-excursion (goto-char (point-max))
+                                       (skip-chars-backward " \t\n")
+                                       (point)))
+                   (not (seq-some (lambda (item) (< (nth 1 item) top))
+                                  struct)))
+          ;; A * bullet is a heading at column 0, so set bullets while
+          ;; the items are at the deeper of the two indentations
+          (when (> shift 0)
+            (indent-rigidly (point-min) (point-max) shift)
+            (goto-char (point-min))
+            (setq struct (org-list-struct)
+                  top indent))
+          (let ((old-struct (copy-tree struct)))
+            (dolist (item struct)
+              (when (= (nth 1 item) top)
+                (org-list-set-bullet (car item) struct bullet)))
+            (org-list-write-struct struct (org-list-parents-alist struct)
+                                   old-struct))
+          (when (< shift 0)
+            (indent-rigidly (point-min) (point-max) shift))
+          (buffer-string))))))
+
+(defun org-speed-paste-item ()
+  "Paste the list in the latest kill above the current item.
+Like `org-paste-subtree', but for items: match the current item's
+indentation and bullet, and signal an error if the kill is not a list.
+Renumber the list and update checkbox statistics."
+  (interactive)
+  (let* ((bol (line-beginning-position))
+         (items (or (org-speed--kill-as-items
+                     (current-kill 0)
+                     (current-indentation)
+                     (org-list-get-bullet bol (org-list-struct)))
+                    (user-error
+                     (substitute-command-keys
+                      "The kill is not a list.  Use `\\[yank]' to yank anyway")))))
+    (goto-char bol)
+    (save-excursion (insert items))
+    (save-excursion
+      (org-list-repair)
+      (org-update-checkbox-count-maybe))
+    (back-to-indentation)))
+
 (defun org-speed--item-links ()
   "Return the links in the current item's text, not its children's.
 Each is (LABEL . POSITION).  Repeated links appear once."
@@ -321,6 +387,7 @@ point on the item, unless the link leads elsewhere in this buffer."
     ("i" . org-speed-insert-item)
     ("t" . org-speed-toggle-checkbox)
     ("k" . org-speed-cut-item)
+    ("y" . org-speed-paste-item)
     ("o" . org-speed-open-item-link)
     ("?" . org-item-speed-command-help))
   "Speed commands on plain list items, like `org-speed-commands'.")
