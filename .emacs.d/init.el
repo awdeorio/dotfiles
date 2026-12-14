@@ -1073,6 +1073,7 @@ Subsequent calls cycle through available completions."
 ;;   C-c l         store link
 ;;   C-c a         agenda
 ;;   C-c c         capture
+;;   C-c C-l       insert link, no prompt if selected region and clipboard URL
 ;;   C-c w         copy region as rich text (org-mode-map)
 ;;   C-c e         paste Gmail URL as org link (org-mode-map)
 ;;   C-c y         yank-media, rich text as org (org-mode-map)
@@ -1103,6 +1104,7 @@ Subsequent calls cycle through available completions."
          ("C-c a" . org-agenda)
          ("C-c c" . org-capture)
          :map org-mode-map
+         ("C-c C-l"      . org-insert-link-dwim)
          ("C-c e"        . org-insert-gmail-link)
          ("C-c w"        . org-copy-rich-text)
          ("C-c y"        . yank-media)

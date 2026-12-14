@@ -388,6 +388,27 @@ clipboard does not hold a Gmail message URL."
     (push-mark)
     (insert (org-link-make-string url desc))))
 
+;; Link region to clipboard URL, else org-insert-link.  C-c C-l
+;;
+;; Alternative: pass (clean-url url) instead of url to strip tracking
+;; junk.  Not used because `clean-url' drops the query string and
+;; fragment on most sites, which breaks links that need them, e.g.,
+;; https://news.ycombinator.com/item?id=123
+(defun org-insert-link-dwim ()
+  "Link the active region to the clipboard URL, else run `org-insert-link'.
+With an active region and an http(s) URL on the clipboard/kill-ring,
+replace the region with an Org link, using the region as the anchor
+text.  Otherwise, or with a prefix argument, prompt as `org-insert-link'
+does."
+  (interactive)
+  (let ((url (string-trim (or (ignore-errors (current-kill 0 t)) ""))))
+    (if (and (use-region-p)
+             (not current-prefix-arg)
+             (string-match-p "\\`https?://[^[:space:]]+\\'" url))
+        ;; Called from Lisp with a link, `org-insert-link' doesn't prompt
+        (org-insert-link nil url)
+      (call-interactively #'org-insert-link))))
+
 ;; Add file local mode variable enabling org mode
 (defun org-insert-file-local-mode-variable ()
   "Insert a -*- mode: org; -*- line, so the file opens in org mode."

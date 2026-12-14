@@ -91,4 +91,46 @@ Point starts at the | in BUFFER, which is removed."
     (should (= (mark) 7))
     (should (= (point) (point-max)))))
 
+;;; org-insert-link-dwim
+
+(defun org-extras-test-link-dwim (clipboard region &optional prefix)
+  "Run `org-insert-link-dwim' on \"see docs here\" and return the result.
+CLIPBOARD is the latest kill, or nil for an empty kill ring.  Select
+\"docs\" if REGION is non-nil.  PREFIX is the prefix argument.  Return
+the buffer text, or `prompt' if it fell back to `org-insert-link'."
+  (with-temp-buffer
+    (org-mode)
+    (insert "see docs here")
+    (goto-char 5)
+    (when region
+      (set-mark 5)
+      (goto-char 9)
+      (activate-mark))
+    (let ((transient-mark-mode t)
+          (interprogram-paste-function nil)
+          (kill-ring (and clipboard (list clipboard)))
+          (kill-ring-yank-pointer nil)
+          (current-prefix-arg prefix))
+      (setq kill-ring-yank-pointer kill-ring)
+      (cl-letf* ((call (symbol-function 'call-interactively))
+                 ((symbol-function 'call-interactively)
+                  (lambda (fn &rest args)
+                    (if (eq fn 'org-insert-link)
+                        (throw 'prompt 'prompt)
+                      (apply call fn args)))))
+        (catch 'prompt
+          (org-insert-link-dwim)
+          (buffer-string))))))
+
+(ert-deftest org-extras-test-link-dwim-region-and-url ()
+  (should (equal (org-extras-test-link-dwim " https://a.com/x?id=1#sec\n" t)
+                 "see [[https://a.com/x?id=1#sec][docs]] here")))
+
+(ert-deftest org-extras-test-link-dwim-falls-back ()
+  (should (eq (org-extras-test-link-dwim "https://a.com" nil) 'prompt))
+  (should (eq (org-extras-test-link-dwim "not a url" t) 'prompt))
+  (should (eq (org-extras-test-link-dwim "https://a.com and more" t) 'prompt))
+  (should (eq (org-extras-test-link-dwim nil t) 'prompt))
+  (should (eq (org-extras-test-link-dwim "https://a.com" t '(4)) 'prompt)))
+
 ;;; org-extras-test.el ends here
