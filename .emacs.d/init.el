@@ -1095,6 +1095,7 @@ Subsequent calls cycle through available completions."
 ;;   i             insert heading or item after current one
 ;;   t             cycle TODO on heading, toggle checkbox on item
 ;;   k             cut subtree or item with children
+;;   o             open link in heading's entry or item, prompt if several
 ;;   ?             list speed keys for this heading or item
 (use-package org
   ;; Defined in org-extras, required by :config

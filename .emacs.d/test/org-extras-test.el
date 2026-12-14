@@ -133,4 +133,49 @@ the buffer text, or `prompt' if it fell back to `org-insert-link'."
   (should (eq (org-extras-test-link-dwim nil t) 'prompt))
   (should (eq (org-extras-test-link-dwim "https://a.com" t '(4)) 'prompt)))
 
+;;; org-speed-open-item-link
+
+(defun org-extras-test-open-item (text &optional choice)
+  "Press the item speed key `o' at the | in TEXT; return the opened URL.
+CHOICE is the label picked if prompted; prompting without it fails."
+  (with-temp-buffer
+    (org-mode)
+    (insert text)
+    (goto-char (point-min))
+    (search-forward "|")
+    (delete-char -1)
+    (let ((start (point))
+          opened)
+      (cl-letf (((symbol-function 'browse-url)
+                 (lambda (url &rest _) (setq opened url)))
+                ((symbol-function 'completing-read)
+                 (lambda (_prompt links &rest _)
+                   (should choice)
+                   (should (assoc choice links))
+                   choice)))
+        (call-interactively (org-item-speed-command-activate "o")))
+      (should (= (point) start))
+      opened)))
+
+(ert-deftest org-extras-test-open-item-one-link ()
+  (should (equal (org-extras-test-open-item
+                  (concat "* H\n- [X] A ([[https://a.com/?u=x@y.z#all/1][email]])\n"
+                          "|- [ ] B ([[https://b.com/?u=x@y.z#all/2][email]])\n"
+                          "- [ ] C ([[https://c.com][email]])\n"))
+                 "https://b.com/?u=x@y.z#all/2"))
+  (should (equal (org-extras-test-open-item "- a\n|  - https://b.com\n")
+                 "https://b.com")))
+
+(ert-deftest org-extras-test-open-item-prompts ()
+  (should (equal (org-extras-test-open-item
+                  "|- [[https://a.com][a]] [[https://b.com][b]]\n"
+                  "b (https://b.com)")
+                 "https://b.com")))
+
+(ert-deftest org-extras-test-open-item-no-link ()
+  ;; Neither a child's link nor verbatim text counts
+  (should-error (org-extras-test-open-item
+                 "|- a =https://v.com=\n  - [[https://b.com][b]]\n")
+                :type 'user-error))
+
 ;;; org-extras-test.el ends here

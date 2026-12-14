@@ -10,6 +10,7 @@
 ;;; Code:
 
 (require 'org)
+(require 'org-element)
 (require 'org-list)
 ;; hippie-exp is loaded by `hippie-expand', the only caller of the
 ;; try-functions below, so org files open without it
@@ -250,6 +251,55 @@ checkbox statistics, then move to the next item's bullet."
         (org-update-checkbox-count-maybe)))
     (when (org-at-item-p) (back-to-indentation))))
 
+(defun org-speed--item-links ()
+  "Return the links in the current item's text, not its children's.
+Each is (LABEL . POSITION).  Repeated links appear once."
+  (let* ((struct (org-list-struct))
+         (item (line-beginning-position))
+         (children (org-list-get-children
+                    item struct (org-list-parents-alist struct)))
+         (end (or (car children) (org-list-get-item-end item struct)))
+         links)
+    (save-excursion
+      (goto-char item)
+      (while (re-search-forward org-link-any-re end t)
+        (let* ((beg (match-beginning 0))
+               (link (save-match-data
+                       (save-excursion (goto-char beg)
+                                       (org-element-context)))))
+          ;; Skip text that only looks like a link, e.g., in =verbatim=
+          (when (org-element-type-p link 'link)
+            (let* ((url (org-element-property :raw-link link))
+                   (desc-beg (org-element-contents-begin link))
+                   (label (if desc-beg
+                              (format "%s (%s)"
+                                      (buffer-substring-no-properties
+                                       desc-beg (org-element-contents-end link))
+                                      url)
+                            url)))
+              (unless (assoc label links)
+                (push (cons label beg) links)))))))
+    (nreverse links)))
+
+(defun org-speed-open-item-link ()
+  "Open the link in the current item, like `org-open-at-point' on a heading.
+With more than one link, prompt for which.  Ignore child items.  Leave
+point on the item, unless the link leads elsewhere in this buffer."
+  (interactive)
+  (let* ((links (or (org-speed--item-links)
+                    (user-error "No link in item")))
+         (label (if (cdr links)
+                    (completing-read "Open link: " links nil t nil nil
+                                     (caar links))
+                  (caar links)))
+         (pos (cdr (assoc label links)))
+         (start (point))
+         (buffer (current-buffer)))
+    (goto-char pos)
+    (unwind-protect (org-open-at-point)
+      (with-current-buffer buffer
+        (when (= (point) pos) (goto-char start))))))
+
 (defvar org-item-speed-commands
   '(("n" . org-speed-next-visible)
     ("p" . org-speed-previous-visible)
@@ -271,6 +321,7 @@ checkbox statistics, then move to the next item's bullet."
     ("i" . org-speed-insert-item)
     ("t" . org-speed-toggle-checkbox)
     ("k" . org-speed-cut-item)
+    ("o" . org-speed-open-item-link)
     ("?" . org-item-speed-command-help))
   "Speed commands on plain list items, like `org-speed-commands'.")
 
