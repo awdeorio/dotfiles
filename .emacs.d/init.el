@@ -1079,6 +1079,8 @@ Subsequent calls cycle through available completions."
 ;;   C-c y         yank-media, rich text as org (org-mode-map)
 ;;   C-M-S-<down>  move subtree to bottom of parent
 ;;   C-M-S-<up>    move subtree to top of parent
+;;   M-} / M-{     next / previous chunk or heading line (org-mode-map),
+;;                 replaces org-forward/backward-element
 ;;
 ;; Speed keys, at the start of a heading or a list item's bullet:
 ;;   n / p         next / previous visible heading or item
@@ -1111,7 +1113,9 @@ Subsequent calls cycle through available completions."
          ("C-c w"        . org-copy-rich-text)
          ("C-c y"        . yank-media)
          ("C-M-S-<down>" . org-move-subtree-to-bottom)
-         ("C-M-S-<up>"   . org-move-subtree-to-top))
+         ("C-M-S-<up>"   . org-move-subtree-to-top)
+         ("M-}"          . org-chunk-forward)
+         ("M-{"          . org-chunk-backward))
 
   :hook ((org-mode . auto-revert-mode)   ; for Dropbox
          (org-mode . org-yank-rich-text-setup))

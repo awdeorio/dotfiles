@@ -413,6 +413,99 @@ Space and digits always insert."
              (cdr (assoc keys org-speed-commands))
              `(user-error "No item speed key: %s" ,keys)))))
 
+;; Move between chunks: blank-line separated runs of text, like LaTeX
+;; paragraphs.  Heading lines are stops too, so M-} / M-{ hand off to
+;; speed keys at the edges of a section.  Blank lines inside blocks
+;; don't split a chunk; drawers, planning lines and folded text are
+;; skipped.  Only folding counts as invisible: a line starting with a
+;; link has its brackets hidden by font-lock, but is still a chunk.
+;; M-}, M-{
+(defun org-chunk--in-block-p ()
+  "Return non-nil if this line is inside a #+begin_/#+end_ block."
+  (save-excursion
+    (forward-line 0)
+    (org-between-regexps-p "^[ \t]*#\\+begin_" "^[ \t]*#\\+end_")))
+
+(defun org-chunk--metadata-p ()
+  "Return non-nil if this line is in a drawer or is a planning line."
+  (save-excursion
+    (forward-line 0)
+    (or (looking-at-p org-planning-line-re)
+        (org-element-lineage (org-element-at-point)
+                             '(drawer property-drawer node-property planning)
+                             t))))
+
+(defun org-chunk--content-line-p ()
+  "Return non-nil if this line is part of a chunk."
+  (save-excursion
+    (forward-line 0)
+    (and (not (org-invisible-p (point) t))
+         (not (org-at-heading-p))
+         (if (looking-at-p "[ \t]*$")
+             (org-chunk--in-block-p)
+           (not (org-chunk--metadata-p))))))
+
+(defun org-chunk--line-stop ()
+  "Return the stop position on this line, or nil."
+  (save-excursion
+    (forward-line 0)
+    (cond ((org-invisible-p (point) t) nil)
+          ((org-at-heading-p) (point))
+          ((and (org-chunk--content-line-p)
+                (or (bobp)
+                    (save-excursion
+                      (forward-line -1)
+                      (not (org-chunk--content-line-p)))))
+           (back-to-indentation)
+           (point)))))
+
+(defun org-chunk--next-stop ()
+  "Return the first stop after point, or nil."
+  (let ((origin (point)) found)
+    (save-excursion
+      (forward-line 0)
+      (while (and (not found) (not (eobp)))
+        (let ((stop (org-chunk--line-stop)))
+          (if (and stop (> stop origin))
+              (setq found stop)
+            (forward-line 1)))))
+    found))
+
+(defun org-chunk--previous-stop ()
+  "Return the last stop before point, or nil."
+  (let ((origin (point)) found done)
+    (save-excursion
+      (forward-line 0)
+      (while (and (not found) (not done))
+        (let ((stop (org-chunk--line-stop)))
+          (cond ((and stop (< stop origin)) (setq found stop))
+                ((bobp) (setq done t))
+                (t (forward-line -1))))))
+    found))
+
+(defun org-chunk-forward (&optional n)
+  "Move to the next chunk or heading line.
+A chunk is a run of non-blank lines.  With N, move N times; negative
+N moves backward."
+  (interactive "p")
+  (setq n (or n 1))
+  (if (< n 0)
+      (org-chunk-backward (- n))
+    (dotimes (_ n)
+      (goto-char (or (org-chunk--next-stop)
+                     (user-error "No next chunk"))))))
+
+(defun org-chunk-backward (&optional n)
+  "Move to the start of this chunk, or the previous chunk or heading line.
+With N, move N times; negative N moves forward."
+  (interactive "p")
+  (setq n (or n 1))
+  (if (< n 0)
+      (org-chunk-forward (- n))
+    (dotimes (_ n)
+      (goto-char (or (org-chunk--previous-stop)
+                     (user-error "No previous chunk"))))))
+
 ;; Copy region as rich text for pasting into Gmail and Google Docs.  C-c w
 (defun org-copy-rich-text--unwrap (html _backend _info)
   "Strip the outline <div> that wraps a headline or section in HTML."

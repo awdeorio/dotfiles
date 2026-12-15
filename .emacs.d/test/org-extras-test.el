@@ -238,4 +238,143 @@ KILL is the latest kill.  Return the buffer text, with | at point."
     (should-error (org-extras-test-item-keys "|- a\n" "y" kill)
                   :type 'user-error)))
 
+;;; org-chunk-forward, org-chunk-backward
+
+(defun org-extras-test-chunk-stops (text &optional backward)
+  "Return the (LINE COLUMN) stops of repeated chunk moves in TEXT.
+Start at the beginning of TEXT, or the end if BACKWARD, and move until
+`user-error'.  Fontify first, so links are hidden as on screen."
+  (with-temp-buffer
+    (org-mode)
+    (insert text)
+    (font-lock-ensure)
+    (goto-char (if backward (point-max) (point-min)))
+    (let (stops)
+      (condition-case nil
+          (while t
+            (if backward (org-chunk-backward) (org-chunk-forward))
+            (push (list (line-number-at-pos) (current-column)) stops))
+        (user-error nil))
+      (nreverse stops))))
+
+(defconst org-extras-test-chunk-text
+  (concat "#+TITLE: T\n"                 ; 1
+          "\n"
+          "* A\n"                        ; 3
+          "SCHEDULED: <2026-12-14 Mon>\n"
+          ":PROPERTIES:\n"
+          ":ID:       x\n"
+          ":END:\n"
+          ":LOGBOOK:\n"
+          "- note\n"
+          ":END:\n"
+          "\n"
+          "First paragraph\n"            ; 12
+          "wraps here.\n"
+          "   \n"                        ; whitespace-only is blank
+          "  Indented paragraph\n"       ; 15, column 2
+          "- list right after\n"
+          "\n\n"
+          "- item one\n"                 ; 19
+          "\n"
+          "- item two\n"                 ; 21
+          "\n"
+          "#+begin_src sh\n"             ; 23
+          "a\n"
+          "\n"
+          "b\n"
+          "#+end_src\n"
+          "Last paragraph.\n"
+          "** Sub\n"                     ; 29
+          "Sub text.\n"                  ; 30
+          "* B\n")                       ; 31
+  "Fixture for chunk tests.")
+
+(defconst org-extras-test-chunk-stops
+  '((3 0) (12 0) (15 2) (19 0) (21 0) (23 0) (29 0) (30 0) (31 0))
+  "Forward stops in `org-extras-test-chunk-text' from the beginning.")
+
+(ert-deftest org-extras-test-chunk-forward-stops ()
+  (should (equal (org-extras-test-chunk-stops org-extras-test-chunk-text)
+                 org-extras-test-chunk-stops)))
+
+(ert-deftest org-extras-test-chunk-backward-is-inverse ()
+  ;; Same stops in reverse, ending at the #+TITLE chunk on line 1
+  (should (equal (org-extras-test-chunk-stops org-extras-test-chunk-text t)
+                 (append (reverse org-extras-test-chunk-stops)
+                         '((1 0))))))
+
+(ert-deftest org-extras-test-chunk-backward-mid-chunk ()
+  (with-temp-buffer
+    (org-mode)
+    (insert org-extras-test-chunk-text)
+    (goto-char (point-min))
+    (forward-line 12)                   ; line 13, second line of a chunk
+    (move-to-column 5)
+    (org-chunk-backward)
+    (should (equal (line-number-at-pos) 12))
+    ;; At the first chunk, back to its own heading line
+    (org-chunk-backward)
+    (should (equal (list (line-number-at-pos) (current-column)) '(3 0)))))
+
+(ert-deftest org-extras-test-chunk-prefix-arg ()
+  (with-temp-buffer
+    (org-mode)
+    (insert org-extras-test-chunk-text)
+    (goto-char (point-min))
+    (forward-line 2)                    ; line 3, heading A
+    (org-chunk-forward 3)
+    (should (equal (line-number-at-pos) 19))
+    (org-chunk-forward -2)
+    (should (equal (line-number-at-pos) 12))
+    (org-chunk-backward -1)
+    (should (equal (line-number-at-pos) 15))))
+
+(ert-deftest org-extras-test-chunk-no-stop ()
+  (with-temp-buffer
+    (org-mode)
+    (insert "* A\ntext\n")
+    (goto-char (point-min))
+    (should-error (org-chunk-backward) :type 'user-error)
+    (forward-line 1)
+    (should-error (org-chunk-forward) :type 'user-error)
+    ;; A failed move leaves point alone
+    (should (equal (line-number-at-pos) 2))))
+
+(ert-deftest org-extras-test-chunk-skips-folded ()
+  (with-temp-buffer
+    (org-mode)
+    (insert org-extras-test-chunk-text)
+    (goto-char (point-min))
+    (search-forward "** Sub")
+    (org-fold-hide-subtree)
+    (goto-char (point-min))
+    (forward-line 22)                   ; line 23, src block
+    (org-chunk-forward)
+    (should (equal (line-number-at-pos) 29))
+    (org-chunk-forward)
+    (should (equal (line-number-at-pos) 31))
+    (org-chunk-backward)
+    (should (equal (line-number-at-pos) 29))))
+
+(ert-deftest org-extras-test-chunk-link-line ()
+  ;; Font-lock hides a link's brackets, so the line starts invisible,
+  ;; but it isn't folded
+  (with-temp-buffer
+    (org-mode)
+    (insert "* A\ntext\n\n[[https://example.com][link]]\n\n"
+            "[[file:x.org][file link]]\n\nafter\n")
+    (should (equal (org-extras-test-chunk-stops (buffer-string))
+                   '((2 0) (4 0) (6 0) (8 0))))
+    (font-lock-ensure)
+    (goto-char (point-min))
+    (forward-line 1)
+    (org-chunk-forward)
+    (should (equal (line-number-at-pos) 4))
+    (org-chunk-forward)
+    (should (equal (line-number-at-pos) 6))
+    (goto-char (point-max))
+    (org-chunk-backward 2)
+    (should (equal (line-number-at-pos) 6))))
+
 ;;; org-extras-test.el ends here
