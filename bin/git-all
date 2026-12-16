@@ -10,9 +10,7 @@ REPOS=$(ls -d */.git | sed 's/\/\.git$//')
 
 # Execute git subcommand in each repo
 for REPO in ${REPOS}; do
-  pushd ${REPO} > /dev/null
   echo "==> ${REPO} <=="
-  git $@
+  git -C "${REPO}" "$@"
   echo
-  popd > /dev/null
 done
